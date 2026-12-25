@@ -13,6 +13,18 @@ public struct ContextUse: Codable, Sendable, Equatable {
     }
 }
 
+/// A failed API request the agent is trying again, when that is the last thing
+/// the session recorded.
+public struct APIRetry: Codable, Sendable, Equatable {
+    public let attempt: Int
+    public let limit: Int
+
+    public init(attempt: Int, limit: Int) {
+        self.attempt = attempt
+        self.limit = limit
+    }
+}
+
 /// One observed agent session, normalized across all three sources.
 ///
 /// `id` is the agent's own session identifier, not something Vibra invents, so
@@ -37,6 +49,7 @@ public struct Session: Identifiable, Codable, Sendable, Equatable {
     /// share whose model is unknown is under "".
     public var usageByModel: [String: TokenUsage]
     public var context: ContextUse?
+    public var apiRetry: APIRetry?
 
     /// Short human label, when the source provides one.
     public var title: String?
@@ -73,6 +86,7 @@ public struct Session: Identifiable, Codable, Sendable, Equatable {
         usage: TokenUsage = .zero,
         usageByModel: [String: TokenUsage] = [:],
         context: ContextUse? = nil,
+        apiRetry: APIRetry? = nil,
         title: String? = nil,
         lastEvent: LastEventKind = .unknown,
         scheduledTask: String? = nil,
@@ -90,6 +104,7 @@ public struct Session: Identifiable, Codable, Sendable, Equatable {
         self.usage = usage
         self.usageByModel = usageByModel
         self.context = context
+        self.apiRetry = apiRetry
         self.title = title
         self.lastEvent = lastEvent
         self.scheduledTask = scheduledTask

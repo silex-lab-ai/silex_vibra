@@ -249,6 +249,10 @@ private func waitingText(_ base: String, _ start: AttentionStart?, _ now: Date) 
     }
 }
 
+func retryText(_ retry: APIRetry) -> String {
+    "The last API request failed; retry \(retry.attempt) of \(retry.limit) is the latest record"
+}
+
 /// "152k of 258k tokens (59%)", or "152k tokens" when the agent does not record
 /// the size of the window. Rounded down, so it never reads full early.
 func contextText(_ context: ContextUse) -> String {
@@ -274,7 +278,8 @@ func tooltipText(_ session: Session) -> String {
         }
     }
     let context = session.context.map { "\nContext: \(contextText($0))" } ?? ""
-    return "\(session.cwd)\n\(session.model ?? "unknown model")\nTokens: \(tokens)\(context)\n\n\(action)"
+    let retry = session.apiRetry.map { "\n\(retryText($0))" } ?? ""
+    return "\(session.cwd)\n\(session.model ?? "unknown model")\nTokens: \(tokens)\(context)\(retry)\n\n\(action)"
 }
 
 private extension MenuSectionKind {

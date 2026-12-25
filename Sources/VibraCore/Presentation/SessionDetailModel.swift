@@ -56,6 +56,7 @@ public struct SessionDetailModel: Sendable, Equatable {
         case .turnComplete:
             return "The agent's last turn ended; waiting for you to reply is inferred from that."
         case .producing:
+            if let retry = session.apiRetry { return "\(retryText(retry))." }
             return session.state == .stalled
                 ? "The agent was mid-turn and has written nothing since."
                 : "The agent wrote output recently."
