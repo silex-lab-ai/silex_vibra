@@ -409,8 +409,8 @@ resets in 3d · as of 5m ago`. Codex writes this figure to its session files aft
 each response, and Vibra shows the newest one. It covers the whole account, so
 Codex use on another machine appears only after the next response on this Mac.
 The line goes away when the week resets, until Codex records a new figure. There
-is no line when Codex uses an API key or another provider, and none for Claude
-Code, which writes no such figure to its session files.
+is no line when Codex has only used an API key or another provider since then,
+and none for Claude Code, which writes no such figure to its session files.
 
 ## What the cost figures mean
 
