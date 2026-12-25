@@ -12,9 +12,10 @@ public struct UsageAggregator {
     /// Dollar cost of a session, or `nil` when any model it used is unknown: a
     /// partial figure would look like the whole one.
     public func cost(for session: Session) -> Double? {
-        guard !session.usageByModel.isEmpty else { return cost(session.usage, model: session.model) }
+        let shares = session.usageByModel.filter { $0.value != .zero }
+        guard !shares.isEmpty else { return cost(session.usage, model: session.model) }
         var total = 0.0
-        for (model, usage) in session.usageByModel where usage != .zero {
+        for (model, usage) in shares {
             guard let cost = cost(usage, model: model) else { return nil }
             total += cost
         }

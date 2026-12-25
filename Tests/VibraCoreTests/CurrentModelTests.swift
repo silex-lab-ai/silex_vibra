@@ -104,6 +104,17 @@ struct CurrentModelTests {
         #expect(sampler.add(lines).map(\.model) == ["gpt-6.2-sol", "gpt-6-astra"], "the report agrees")
     }
 
+    @Test func aCodexCounterThatRestartsNeverGivesANegativeShare() throws {
+        let session = try codex([
+            usage(cumulativeInput: 1_000_000, model: "gpt-6.2-sol"), usage(cumulativeInput: 400_000, model: "gpt-6-astra"),
+        ])
+        #expect(session.usageByModel == ["gpt-6-astra": TokenUsage(input: 400_000)])
+    }
+
+    @Test func aSessionNoKnownModelAnsweredHasNoCost() throws {
+        #expect(UsageAggregator().cost(for: try claude([response("a", "<synthetic>", input: 0)])) == nil)
+    }
+
     @Test func codexContextComesFromTheLatestTokenCount() throws {
         func count(_ total: Int) -> String {
             #"{"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":0,"total_tokens":\#(total)},"model_context_window":258400}}}"#

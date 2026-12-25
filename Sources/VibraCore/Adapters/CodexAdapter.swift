@@ -340,7 +340,13 @@ struct CodexCheckpoint: AdapterCheckpoint {
                 // Cumulative: the latest value IS the total. Replace, never
                 // add. Its growth belongs to the model this record names.
                 let latest = codexTokenUsage(cumulative)
-                usageByModel[payload["model"] as? String ?? model ?? "", default: .zero] += latest.since(usage)
+                // A counter that went back restarted, so the split does too.
+                let name = payload["model"] as? String ?? model ?? ""
+                if latest.total < usage.total {
+                    usageByModel = [name: latest]
+                } else {
+                    usageByModel[name, default: .zero] += latest.since(usage)
+                }
                 usage = latest
             }
         default:
