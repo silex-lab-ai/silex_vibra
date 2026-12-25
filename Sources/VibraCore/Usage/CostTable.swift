@@ -107,7 +107,7 @@ public enum CostTable {
     /// tag such as `[1m]`.
     public static func canonicalModel(_ model: String?) -> String? {
         guard var name = model?.lowercased(),
-              let start = name.range(of: #"(claude|gpt|deepseek)-"#, options: .regularExpression)
+              let start = name.range(of: #"(?<![a-z0-9])(claude|gpt|deepseek)-"#, options: .regularExpression)
         else { return nil }
         name = String(name[start.lowerBound...])
         for suffix in [#"\[[0-9a-z]+\]$"#, #"-v[0-9]+(:[0-9]+)?$"#, #"[-@](20[0-9]{6}|20[0-9]{2}-[0-9]{2}-[0-9]{2})$"#] {

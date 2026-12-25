@@ -44,7 +44,7 @@ struct CostTableTests {
     }
 
     /// A new version of a known family is unpriced until its price is listed.
-    @Test(arguments: ["claude-opus-9", "claude-opus-5-6-mini", "gpt-6.9-sol", "gpt-6", "deepseek-chat",
+    @Test(arguments: ["chatgpt-6-sol", "notclaude-opus-4", "claude-opus-9", "claude-opus-5-6-mini", "gpt-6.9-sol", "gpt-6", "deepseek-chat",
                       "gemini-3-flash", "some-random-model", "openai", "<synthetic>", ""])
     func unlistedModelReturnsNil(model: String) {
         #expect(CostTable.rate(for: model) == nil)

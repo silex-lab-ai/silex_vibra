@@ -10,9 +10,10 @@
   `deepseek-reasoner` and bare `gpt-5.6`, which had a rate before.
 - **Fix: Codex tokens were counted twice.** Codex's input count includes cached
   tokens, and Vibra added the cached tokens again. Codex totals and costs are
-  now lower and match Codex's own total.
-- **Fix: Codex usage is priced by the model that produced it**, not by the
-  model or provider named when the session began.
+  now lower and match Codex's own total. In `--query`, `tokens.input` for Codex
+  no longer includes the cached tokens.
+- **Fix: the Usage Report prices Codex usage by the model that produced it**,
+  not by the model or provider named when the session began.
 - **Claude's 1-hour cache writes are priced at their own rate.** `--report
   --json` gains `cacheCreation1h`, the part of `cacheCreation` they make up.
 
