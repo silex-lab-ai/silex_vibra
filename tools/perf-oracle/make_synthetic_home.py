@@ -7,7 +7,7 @@ side of the window start across the 2026-11-01 DST change.
 
 Covers: duplicate response records, a compaction, a subagent file, an unpriced
 session, an out-of-window head across the DST change, a stale file, a zero-usage
-<synthetic> record, an inline sidechain record, a line that is not valid UTF-8, an unterminated last
+<synthetic> record, an inline sidechain record, a line that is not valid UTF-8, one-hour cache writes, an unterminated last
 line, a post-compaction write that only the segment rule keeps out of D2, and sessions that fire D1, D2
 and D3 as leads.
 """
@@ -47,7 +47,10 @@ write("compaction.jsonl", [rec(i, cr=229_000) for i in range(30)] + [rec(30, cc=
 write("switch.jsonl", [rec(i, cr=100_000) for i in range(6)] + [rec(6, cc=100_000, model="claude-opus-5-5")] + [rec(i, cr=100_000, model="claude-opus-5-5") for i in range(7, 14)])
 write("idle10.jsonl", [rec(i, cr=100_000) for i in range(6)] + [rec(6, cc=100_000, at=T0 + timedelta(minutes=16))] + [rec(i, cr=100_000, at=T0 + timedelta(minutes=10 + i)) for i in range(7, 14)])
 write("other.jsonl", [rec(i, cr=100_000) for i in range(6)] + [rec(6, cc=100_000)] + [rec(i, cr=100_000) for i in range(7, 14)])
-write("unpriced.jsonl", [rec(i, cr=250_000, model="claude-fable-5-1") for i in range(60)])
+hour = [rec(i, cr=100_000) for i in range(6)] + [rec(6, cc=100_000)] + [rec(i, cr=100_000) for i in range(7, 14)]
+hour[6]["message"]["usage"]["cache_creation"] = {"ephemeral_5m_input_tokens": 40_000, "ephemeral_1h_input_tokens": 60_000}
+write("onehour.jsonl", hour)
+write("unpriced.jsonl", [rec(i, cr=250_000, model="claude-unlisted-9") for i in range(60)])
 head = datetime(2026, 10, 28, 0, 30).astimezone()
 write("dst.jsonl", [rec(0, cr=5, at=head - timedelta(hours=1)), rec(1, cr=7, at=head)] + [rec(i, cr=1_000) for i in range(2, 12)])
 write("small.jsonl", [rec(i, cr=1_000) for i in range(4)])

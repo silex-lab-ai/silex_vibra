@@ -175,6 +175,21 @@ public struct CodexAdapter: AgentAdapter {
     }
 }
 
+// MARK: - Codex token counts
+
+/// Codex's `input_tokens` includes the cached and the cache-write tokens, and
+/// `TokenUsage.input` excludes both, so they are taken out here.
+private func codexTokenUsage(_ counts: [String: Any]) -> TokenUsage {
+    let cached = jsonInt(counts["cached_input_tokens"])
+    let written = jsonInt(counts["cache_write_input_tokens"])
+    return TokenUsage(
+        input: max(0, jsonInt(counts["input_tokens"]) - cached - written),
+        output: jsonInt(counts["output_tokens"]),
+        cacheCreation: written,
+        cacheRead: cached
+    )
+}
+
 // MARK: - Codex usage sampler
 
 /// One timestamped sample per `token_usage_record`, using the PER-TURN
@@ -184,9 +199,9 @@ public struct CodexAdapter: AgentAdapter {
 /// final `thread_token_usage`.
 struct CodexUsageSampler: UsageSampler {
     let isSubagent = false
-    /// From `session_meta`, the only record that names the model. It opens
-    /// the rollout, so it is kept across batches or every later batch's
-    /// samples would be unpriced.
+    /// From `session_meta`, for the older usage records that name no model of
+    /// their own. It opens the rollout, so it is kept across batches or every
+    /// later batch's samples would be unpriced.
     private var model: String?
 
     mutating func add(_ lines: [String]) -> [UsageSample] {
@@ -203,14 +218,12 @@ struct CodexUsageSampler: UsageSampler {
             guard let payload = record["payload"] as? [String: Any] else { continue }
             guard let perTurn = payload["usage"] as? [String: Any] else { continue }
 
-            let usage = TokenUsage(
-                input: jsonInt(perTurn["input_tokens"]),
-                output: jsonInt(perTurn["output_tokens"]),
-                cacheCreation: jsonInt(perTurn["cache_write_input_tokens"]),
-                cacheRead: jsonInt(perTurn["cached_input_tokens"])
-            )
             let timestamp = (record["timestamp"] as? String).flatMap(parseISODate)
-            samples.append(UsageSample(timestamp: timestamp, model: model, usage: usage))
+            samples.append(UsageSample(
+                timestamp: timestamp,
+                model: payload["model"] as? String ?? model,
+                usage: codexTokenUsage(perTurn)
+            ))
         }
         return samples
     }
@@ -311,12 +324,7 @@ struct CodexCheckpoint: AdapterCheckpoint {
         case "token_usage_record":
             if let cumulative = payload["thread_token_usage"] as? [String: Any] {
                 // Cumulative: the latest value IS the total. Replace, never add.
-                usage = TokenUsage(
-                    input: jsonInt(cumulative["input_tokens"]),
-                    output: jsonInt(cumulative["output_tokens"]),
-                    cacheCreation: jsonInt(cumulative["cache_write_input_tokens"]),
-                    cacheRead: jsonInt(cumulative["cached_input_tokens"])
-                )
+                usage = codexTokenUsage(cumulative)
             }
         default:
             break

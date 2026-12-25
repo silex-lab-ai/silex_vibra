@@ -68,6 +68,21 @@ struct ClaudeUsageSamplerTests {
         return f.date(from: string)!
     }
 
+    // MARK: - Cache write lifetimes
+
+    @Test func oneHourWritesAreASubsetOfCacheCreation() {
+        func usage(_ cache: String) -> TokenUsage? {
+            var sampler = ClaudeUsageSampler()
+            _ = sampler.add([#"{"type":"assistant","message":{"id":"a","model":"claude-opus-5-6","usage":{"input_tokens":1,"output_tokens":2,"cache_creation_input_tokens":300,"cache_read_input_tokens":4\#(cache)}}}"#])
+            return sampler.finish().first?.usage
+        }
+        let split = usage(#","cache_creation":{"ephemeral_5m_input_tokens":100,"ephemeral_1h_input_tokens":200}"#)
+        #expect(split == TokenUsage(input: 1, output: 2, cacheCreation: 300, cacheCreation1h: 200, cacheRead: 4))
+        #expect(split?.total == 307, "the one-hour part is not added twice")
+        #expect(usage("")?.cacheCreation1h == 0, "an older record has no breakdown")
+        #expect(usage(#","cache_creation":{"ephemeral_1h_input_tokens":900}"#)?.cacheCreation1h == 300)
+    }
+
     // MARK: - The two consumers
 
     private func live(_ file: URL, maxLinesPerRead: Int = 2_000) async -> TokenUsage {

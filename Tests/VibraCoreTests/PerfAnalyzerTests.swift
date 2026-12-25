@@ -44,7 +44,7 @@ struct PerfAnalyzerTests {
     private func outside() -> Date { now.addingTimeInterval(-9 * 86_400) }
 
     private func sample(
-        _ model: String = "claude-sonnet-5",
+        _ model: String = "claude-sonnet-4-6",
         input: Int = 0,
         output: Int = 0,
         creation: Int = 0,
@@ -183,16 +183,33 @@ struct PerfAnalyzerTests {
         #expect(near(d2.suggestion.exposureUSD, expected2))
     }
 
+    @Test func oneHourWritesArePricedAtTheirOwnRate() throws {
+        // Sonnet 4.6 writes cost $3.75 for five minutes and $6 for an hour. The
+        // rewritten 100k is half of each, so the premium uses their average.
+        let rewrite = UsageSample(
+            timestamp: at(180), model: "claude-sonnet-4-6",
+            usage: TokenUsage(cacheCreation: 100_000, cacheCreation1h: 50_000),
+            toolNames: [], project: "proj", isSidechain: false)
+        let samples = joined(
+            (0..<5).map { sample(read: 100_000, at: at(Double($0))) },
+            [rewrite],
+            (6..<10).map { sample(read: 100_000, at: at(180 + Double($0))) }
+        )
+        let d2 = try cacheRewrite(report([source(samples)]))
+        let expected: Double = (50_000.0 * 3.75 + 50_000.0 * 6.0 - 100_000.0 * 0.30) / 1_000_000.0
+        #expect(near(d2.suggestion.exposureUSD, expected))
+    }
+
     @Test func unpricedD2DominantCauseIsModelSwitch() throws {
         // Two events of 200k each. The session is unpriced, so the cause is
         // ranked by rewritten tokens; the fixed order decides the form of the
         // suggestion, not a dollar figure.
         let samples = joined(
             (0..<4).map { sample(read: 200_000, at: at(Double($0))) },
-            [sample("claude-fable-5-1", creation: 200_000, at: at(4)),
-             sample("claude-fable-5-1", read: 200_000, at: at(5)),
-             sample("claude-opus-5", creation: 200_000, at: at(180))],
-            (7..<12).map { sample("claude-opus-5", read: 200_000, at: at(180 + Double($0))) }
+            [sample("claude-unlisted-9", creation: 200_000, at: at(4)),
+             sample("claude-unlisted-9", read: 200_000, at: at(5)),
+             sample("claude-opus-4-1", creation: 200_000, at: at(180))],
+            (7..<12).map { sample("claude-opus-4-1", read: 200_000, at: at(180 + Double($0))) }
         )
         let r = report([source(samples)])
         let d2 = try cacheRewrite(r)
@@ -317,7 +334,7 @@ struct PerfAnalyzerTests {
         // carry is priced at each turn's own cache-read rate.
         let samples = joined(
             (0..<3).map { sample(read: 100_000, tools: ["Read"], at: at(Double($0))) },
-            (3..<7).map { sample("claude-opus-5", read: 190_000, at: at(Double($0))) },
+            (3..<7).map { sample("claude-opus-4-1", read: 190_000, at: at(Double($0))) },
             (7..<10).map { sample(read: 190_000, at: at(Double($0))) }
         )
         let r = report([source(samples)])
@@ -449,10 +466,10 @@ struct PerfAnalyzerTests {
     @Test func unpricedInWindowTurnGivesNilFigures() throws {
         let inWindow = joined(
             (0..<59).map { sample(read: 250_000, at: at(Double($0))) },
-            [sample("claude-fable-5-1", read: 250_000, at: at(59))]
+            [sample("claude-unlisted-9", read: 250_000, at: at(59))]
         )
         let outOfWindow = joined(
-            [sample("claude-fable-5-1", read: 250_000, at: outside())],
+            [sample("claude-unlisted-9", read: 250_000, at: outside())],
             (0..<60).map { sample(read: 250_000, at: at(Double($0))) }
         )
         let r = report([source(inWindow, stem: "a"), source(outOfWindow, stem: "b")])

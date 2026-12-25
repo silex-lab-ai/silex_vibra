@@ -6,13 +6,20 @@ paths: sessions are keyed by transcript file stem.
 
     python3 -I perf_oracle.py --root <dir containing .claude/projects> --now 2026-11-03T21:55:32Z
 """
-import argparse, glob, json, os, sys
+import argparse, glob, json, os, re, sys
 from datetime import datetime, timedelta, timezone
 
+# (input, output, cache read) in dollars per million tokens. A cache write costs
+# 1.25x input for five minutes and 2x input for an hour.
 RATES = {
-    "claude-opus-5": (15.0, 75.0, 18.75, 1.50),
-    "claude-sonnet-5": (3.0, 15.0, 3.75, 0.30),
-    "claude-haiku-4-5": (1.0, 5.0, 1.25, 0.10),
+    "fable-5-2": (8, 40, .20), "mythos-5-2": (8, 40, .20), "fable-5-1": (10, 50, .25), "mythos-5-1": (10, 50, .25),
+    "fable-5": (10, 50, 1), "mythos-5": (10, 50, 1),
+    "opus-5-6": (4, 20, .20), "opus-5-5": (4, 20, .20), "opus-5": (5, 25, .50), "opus-4-8": (5, 25, .50),
+    "opus-4-7": (5, 25, .50), "opus-4-6": (5, 25, .50), "opus-4-5": (5, 25, .50),
+    "opus-4-1": (15, 75, 1.50), "opus-4": (15, 75, 1.50),
+    "sonnet-5-6": (2, 10, .10), "sonnet-5-5": (2, 10, .10), "sonnet-5": (2, 10, .20),
+    "sonnet-4-6": (3, 15, .30), "sonnet-4-5": (3, 15, .30), "sonnet-4": (3, 15, .30),
+    "haiku-5-5": (.10, .50, .01), "haiku-4-5": (1, 5, .10),
 }
 EXPLORE = {"Read", "Grep", "Glob"}
 COMPACTION_MIN_CONTEXT = 50_000
@@ -22,12 +29,15 @@ DEFAULTS = dict(minTurns=10, d1MinTurnsAboveFloor=50, d1CarryFloorTokens=200_000
                 d2MinRewriteTokens=30_000, d3MinBurstTurns=3, leadMinUSD=0.25, leadMinShare=0.10)
 
 
-def rate(model):
-    if not model: return None
-    m = model.lower()
-    for k, key in (("opus", "claude-opus-5"), ("sonnet", "claude-sonnet-5"), ("haiku", "claude-haiku-4-5")):
-        if k in m: return RATES[key]
-    return None
+def rate(t):
+    """Rates for one turn as (input, output, write, read). The write rate averages its 5-minute and 1-hour writes."""
+    m = re.search(r"claude-([a-z]+(?:-\d{1,2})+)(?:-\d{8})?(?:\[\w+\])?$", (t["model"] or "").lower())
+    base = RATES.get(m.group(1)) if m else None
+    if base is None: return None
+    inp, out, read = base
+    cc = t["u"][2]
+    hour = min(t["h1"], cc) / cc if cc else 0
+    return inp, out, inp * (1.25 * (1 - hour) + 2 * hour), read
 
 
 def parse_ts(s):
@@ -61,9 +71,10 @@ def samples_of(path):
         u = m["usage"]
         s = dict(id=m.get("id"), at=parse_ts(r.get("timestamp")), model=m.get("model"), side=r.get("isSidechain") is True, project=(os.path.basename(r["cwd"].rstrip("/")) or None) if isinstance(r.get("cwd"), str) else None,
                  u=[jint(u.get(k)) for k in ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")],
+                 h1=jint((u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens")),
                  tools=[b["name"] for b in (m.get("content") or []) if isinstance(b, dict) and b.get("type") == "tool_use" and isinstance(b.get("name"), str) and b["name"]])
         if pending and s["id"] is not None and s["id"] == pending["id"]:
-            pending["u"] = s["u"]; pending["tools"] += s["tools"]
+            pending["u"] = s["u"]; pending["h1"] = s["h1"]; pending["tools"] += s["tools"]
             pending["model"] = s["model"] or pending["model"]; pending["project"] = s["project"] or pending["project"]
             pending["at"] = pending["at"] or s["at"]; pending["side"] = pending["side"] or s["side"]
             continue
@@ -79,11 +90,11 @@ def ctx(t): return t["u"][0] + t["u"][2] + t["u"][3]
 
 def above_floor_usd(t, floor):
     """Exact price of prompt tokens at positions [floor, c): cached prefix, then new cache writes, then uncached input."""
-    r = rate(t["model"]); cr, cc, inp = t["u"][3], t["u"][2], t["u"][0]
+    r = rate(t); cr, cc, inp = t["u"][3], t["u"][2], t["u"][0]
     def overlap(lo, hi): return max(0, min(hi, cr + cc + inp) - max(lo, floor))
     return (overlap(0, cr) * r[3] + overlap(cr, cr + cc) * r[2] + overlap(cr + cc, cr + cc + inp) * r[0]) / 1e6
 def usd(t):
-    r = rate(t["model"]); return None if r is None else sum(a * b for a, b in zip(t["u"], r)) / 1e6
+    r = rate(t); return None if r is None else sum(a * b for a, b in zip(t["u"], r)) / 1e6
 
 
 def analyze(stem, samples, in_window, T):
@@ -91,7 +102,7 @@ def analyze(stem, samples, in_window, T):
     inw = [in_window(t) for t in turns]
     n_in = sum(inw)
     if n_in < T["minTurns"]: return None
-    priced = all(rate(t["model"]) is not None for t, w in zip(turns, inw) if w)
+    priced = all(rate(t) is not None for t, w in zip(turns, inw) if w)
     session_value = sum(usd(t) for t, w in zip(turns, inw) if w) if priced else None
     seg_id, s = [], 0
     for i, t in enumerate(turns):
@@ -128,7 +139,7 @@ def analyze(stem, samples, in_window, T):
         cause = ("modelSwitch" if t["model"] != p["model"] else
                  "idleOver1h" if gap is not None and gap > 3600 else
                  "idleOver5m" if gap is not None and gap > 300 else "other")
-        r = rate(t["model"])
+        r = rate(t)
         events.append((cause, missed, None if r is None else missed * (r[2] - r[3]) / 1e6))
     if events:
         by = {}
@@ -158,7 +169,7 @@ def analyze(stem, samples, in_window, T):
                 still = max(0, min(still, ctx(turns[j]) - ctx(turns[first])))
                 if j < last + 2 or not inw[j]: continue
                 carried[j] = carried.get(j, 0) + still
-        exposure = sum(v * rate(turns[j]["model"])[3] for j, v in carried.items()) / 1e6 if priced else None
+        exposure = sum(v * rate(turns[j])[3] for j, v in carried.items()) / 1e6 if priced else None
         emit("explorationBurst", dict(bursts=len(bursts), burstTurns=sum(1 for b in bursts for i in b if inw[i])), exposure)
     return dict(found=found, priced=priced)
 

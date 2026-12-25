@@ -166,12 +166,11 @@ How to read them:
 - **A figure is an estimate of what the pattern cost, not a promised saving.**
   The alternative (`/compact`, a subagent) has its own cost, which the
   transcript cannot show. Figures use Vibra's rate table, last verified
-  2026-09-19, which has a single cache-write rate, so 1-hour cache writes are
-  priced low.
+  2026-12-25, and price 5-minute and 1-hour cache writes separately.
 - **Only patterns worth acting on are shown.** A pattern is listed when it cost
   at least $0.25 and at least 10% of that session's value. When none qualifies,
   the report says so instead of padding the list.
-- **Sessions on a model with no published rate** (Fable, today) get no figure.
+- **Sessions on a model missing from the rate table** get no figure.
   Their patterns are listed separately, marked "no published rate".
 - **Subagent transcripts** count in the totals but are not analyzed: the advice
   is about the main session.
@@ -409,4 +408,14 @@ an **API-equivalent value**, not your actual bill. If you are on a subscription
 is your flat fee — the figure tells you what that usage would have cost at API
 list price, which is useful for comparison and useless as an invoice.
 
-A model with no known published rate reports `n/a` rather than a guess.
+Rates are looked up by the exact model name and were last verified on
+2026-12-25. A model that is not in the table reports `n/a` rather than a guess,
+even when an older model of the same family is listed.
+
+Three price differences are not covered, so the figure is low when they apply:
+
+- DeepSeek charges twice as much at peak hours. Vibra uses the off-peak rate.
+- Haiku 5.5 prompts above 100,000 tokens and GPT prompts above 272,000 tokens
+  cost more than the base rate.
+- Codex does not record how long a cache write lives, so all of its writes use
+  the lower rate.

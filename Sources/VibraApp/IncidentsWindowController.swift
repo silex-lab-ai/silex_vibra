@@ -449,7 +449,7 @@ enum IncidentImport {
         let ingest = ReportIngest(adapters: [adapter])
         let window = ReportWindow(now: now, days: VendorUsage.windowDays(oldest: oldest, now: now), calendar: .current)
         let input = await ingest.collect(window: window)
-        let local = VendorUsage.localDays(from: input.samplesByAgent[agent] ?? [], provider: file.provider)
+        let local = VendorUsage.localDays(from: input.samplesByAgent[agent] ?? [])
         return .success(VendorUsage.reconcile(file, local: local, now: now))
     }
 }

@@ -17,6 +17,20 @@ struct CodexAdapterTests {
         #expect(session.model == "openai")
     }
 
+    @Test func eachUsageRecordIsPricedByItsOwnModel() {
+        func record(_ model: String?) -> String {
+            let field = model.map { #""model":"\#($0)","# } ?? ""
+            return #"{"timestamp":"2026-12-01T10:00:00Z","type":"token_usage_record","payload":{\#(field)"usage":{"input_tokens":100,"cached_input_tokens":60,"cache_write_input_tokens":30,"output_tokens":5}}}"#
+        }
+        var sampler = CodexUsageSampler()
+        let samples = sampler.add([
+            #"{"timestamp":"2026-12-01T09:00:00Z","type":"session_meta","payload":{"session_id":"s","model":"gpt-6.2-sol"}}"#,
+            record("gpt-6-astra"), record(nil),
+        ])
+        #expect(samples.map(\.model) == ["gpt-6-astra", "gpt-6.2-sol"])
+        #expect(samples.first?.usage == TokenUsage(input: 10, output: 5, cacheCreation: 30, cacheRead: 60))
+    }
+
     @Test func threadUsageIsCumulativeNotSummed() throws {
         let adapter = CodexAdapter(file: fixtureURL("Fixtures/codex_rollout.jsonl"))
         let session = try #require(adapter.discoverSessions().first)
@@ -24,7 +38,9 @@ struct CodexAdapterTests {
         // The fixture's two token_usage_records have thread_token_usage of
         // input 1000 then 2500; summing them would wrongly give 3500. The
         // adapter must report the LAST cumulative value, not the sum.
-        #expect(session.usage.input == 2500)
+        // Codex's 2500 input tokens include the 1300 cached ones.
+        #expect(session.usage.input == 1200)
+        #expect(session.usage.total == 2850, "input plus output, as Codex counts them")
         #expect(session.usage.output == 350)
         #expect(session.usage.cacheRead == 1300)
         #expect(session.usage.cacheCreation == 0)
