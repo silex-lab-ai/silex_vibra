@@ -199,9 +199,9 @@ private func codexTokenUsage(_ counts: [String: Any]) -> TokenUsage {
 /// final `thread_token_usage`.
 struct CodexUsageSampler: UsageSampler {
     let isSubagent = false
-    /// From `session_meta`, for the older usage records that name no model of
-    /// their own. It opens the rollout, so it is kept across batches or every
-    /// later batch's samples would be unpriced.
+    /// For the usage records that name no model of their own: the turn's, else
+    /// what `session_meta` says. Both come before the usage, so this is kept
+    /// across batches or a later batch's samples would be unpriced.
     private var model: String?
 
     mutating func add(_ lines: [String]) -> [UsageSample] {
@@ -212,6 +212,9 @@ struct CodexUsageSampler: UsageSampler {
 
             if type == "session_meta", let payload = record["payload"] as? [String: Any], model == nil {
                 model = CodexCheckpoint.findModel(in: payload)
+            }
+            if type == "turn_context", let payload = record["payload"] as? [String: Any] {
+                model = payload["model"] as? String ?? model
             }
 
             guard type == "token_usage_record" else { continue }
@@ -266,6 +269,8 @@ struct CodexCheckpoint: AdapterCheckpoint {
     /// (headless `codex exec`), or a desktop app / IDE extension's own name.
     var originator: String?
     var usage = TokenUsage.zero
+    var usageByModel: [String: TokenUsage] = [:]
+    var context: ContextUse?
     var earliest: Date?
     var latest: Date?
     var lastRecordType: String?
@@ -289,6 +294,14 @@ struct CodexCheckpoint: AdapterCheckpoint {
             lastEventKind = eventType
             if eventType == "task_started" {
                 lastTurnIsHumans = !codexTurnIsAutomation(payload)
+            }
+            // `total_tokens` is the latest prompt and its reply. After a
+            // compaction it is the only count Codex fills in.
+            if eventType == "token_count",
+               let info = payload["info"] as? [String: Any],
+               let last = info["last_token_usage"] as? [String: Any],
+               let tokens = last["total_tokens"] as? Int {
+                context = ContextUse(tokens: tokens, window: info["model_context_window"] as? Int)
             }
         }
 
@@ -318,13 +331,17 @@ struct CodexCheckpoint: AdapterCheckpoint {
             if model == nil { model = Self.findModel(in: payload) }
             if originator == nil { originator = payload["originator"] as? String }
         case "turn_context":
+            model = payload["model"] as? String ?? model
             if cwd == nil {
                 cwd = (payload["cwd"] as? String) ?? (payload["workspace_roots"] as? [String])?.first
             }
         case "token_usage_record":
             if let cumulative = payload["thread_token_usage"] as? [String: Any] {
-                // Cumulative: the latest value IS the total. Replace, never add.
-                usage = codexTokenUsage(cumulative)
+                // Cumulative: the latest value IS the total. Replace, never
+                // add. Its growth belongs to the model this record names.
+                let latest = codexTokenUsage(cumulative)
+                usageByModel[payload["model"] as? String ?? model ?? "", default: .zero] += latest.since(usage)
+                usage = latest
             }
         default:
             break
@@ -364,6 +381,8 @@ struct CodexCheckpoint: AdapterCheckpoint {
             startedAt: started,
             lastActivity: last,
             usage: usage,
+            usageByModel: usageByModel,
+            context: context,
             lastEvent: lastEvent,
             entrypoint: originator
         )

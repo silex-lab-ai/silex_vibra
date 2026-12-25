@@ -30,7 +30,7 @@ struct QueryOutputTests {
         #expect(Set(top.keys) == ["generatedAt", "settings", "sessions"])
         let expected: Set<String> = [
             "agent", "id", "project", "cwd", "gitBranch", "state", "needsAttention", "lastEvent",
-            "lastActivity", "startedAt", "model", "tokens", "estimatedCostUSD", "unattended",
+            "lastActivity", "startedAt", "model", "tokens", "context", "estimatedCostUSD", "unattended",
         ]
         for row in sessions { #expect(Set(row.keys) == expected) }
         let text = String(decoding: data, as: UTF8.self)

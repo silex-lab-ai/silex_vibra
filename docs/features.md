@@ -313,8 +313,9 @@ make query                                                                      
 ```
 
 Each session has `agent`, `id`, `project`, `cwd`, `gitBranch`, `state`,
-`needsAttention`, `lastEvent`, `lastActivity`, `startedAt`, `model`, `tokens`,
-`estimatedCostUSD` (`null` when the model has no published rate) and
+`needsAttention`, `lastEvent`, `lastActivity`, `startedAt`, `model` (the one in
+use now), `tokens`, `context` (Claude Code and Codex, else `null`),
+`estimatedCostUSD` (`null` when a model it used has no published rate) and
 `unattended`, plus the settings in force. It never contains message text, so no
 titles either. [docs/skills/vibra-query/SKILL.md](skills/vibra-query/SKILL.md)
 tells a coding agent how to use it.

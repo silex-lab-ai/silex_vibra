@@ -9,10 +9,21 @@ public struct UsageAggregator {
 
     // MARK: - Cost
 
-    /// Dollar cost of a session, or `nil` when its model is unknown.
+    /// Dollar cost of a session, or `nil` when any model it used is unknown: a
+    /// partial figure would look like the whole one.
     public func cost(for session: Session) -> Double? {
-        guard let rate = CostTable.rate(for: session.model) else { return nil }
-        return Self.cost(session.usage, rate: rate)
+        guard !session.usageByModel.isEmpty else { return cost(session.usage, model: session.model) }
+        var total = 0.0
+        for (model, usage) in session.usageByModel where usage != .zero {
+            guard let cost = cost(usage, model: model) else { return nil }
+            total += cost
+        }
+        return total
+    }
+
+    private func cost(_ usage: TokenUsage, model: String?) -> Double? {
+        guard let rate = CostTable.rate(for: model) else { return nil }
+        return Self.cost(usage, rate: rate)
     }
 
     public static func cost(_ usage: TokenUsage, rate: ModelRate) -> Double {
