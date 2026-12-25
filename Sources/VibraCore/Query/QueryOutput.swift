@@ -83,16 +83,30 @@ public struct QueryOutput: Encodable, Sendable {
     public let generatedAt: Date
     public let settings: Settings
     public let sessions: [Row]
+    /// Account-wide, so the session filters do not apply to it.
+    public let codexWeeklyLimit: CodexWeeklyLimit?
+
+    enum CodingKeys: String, CodingKey { case generatedAt, settings, sessions, codexWeeklyLimit }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(generatedAt, forKey: .generatedAt)
+        try c.encode(settings, forKey: .settings)
+        try c.encode(sessions, forKey: .sessions)
+        try c.encode(codexWeeklyLimit, forKey: .codexWeeklyLimit)
+    }
 
     public init(
         sessions: [Session],
         settings: VibraSettings,
+        codexWeeklyLimit: CodexWeeklyLimit? = nil,
         now: Date,
         attentionOnly: Bool = false,
         agent: AgentKind? = nil
     ) {
         let aggregator = UsageAggregator()
         self.generatedAt = now
+        self.codexWeeklyLimit = codexWeeklyLimit
         self.settings = Settings(
             stallThresholdSeconds: settings.stallThresholdSeconds,
             attentionDecaySeconds: settings.attentionDecaySeconds,

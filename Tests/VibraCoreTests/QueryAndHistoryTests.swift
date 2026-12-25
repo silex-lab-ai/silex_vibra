@@ -27,7 +27,7 @@ struct QueryOutputTests {
     @Test func schemaIsStableAndCarriesNoTitle() throws {
         let data = try QueryOutput(sessions: sample, settings: .defaults, now: now).json()
         let (top, sessions) = try rows(data)
-        #expect(Set(top.keys) == ["generatedAt", "settings", "sessions"])
+        #expect(Set(top.keys) == ["generatedAt", "settings", "sessions", "codexWeeklyLimit"])
         let expected: Set<String> = [
             "agent", "id", "project", "cwd", "gitBranch", "state", "needsAttention", "lastEvent",
             "lastActivity", "startedAt", "model", "tokens", "context", "estimatedCostUSD", "unattended",
