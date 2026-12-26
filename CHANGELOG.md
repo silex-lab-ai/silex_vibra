@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **OpenCode 2 sessions show up, with "your turn" and "stalled".** OpenCode 2
+  moved its sessions to a new table, and Vibra kept reading the old one. It now
+  reads the new one, which records when a run starts and how it ends. OpenCode 2
+  does not record an approval prompt there, so it has no "needs approval".
+
 ## 0.7.0
 
 - **Fix: cost estimates use each model's own published rate.** Rates were

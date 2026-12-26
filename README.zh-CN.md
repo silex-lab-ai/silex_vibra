@@ -182,7 +182,7 @@ Homebrew 版本位于 `$(brew --prefix vibra)/Vibra.app`，手动安装的版本
 | <img src="docs/assets/agents/codex.svg" width="16" height="16" alt="Codex"> [Codex](docs/agents/codex.md) | CLI、`codex exec`、桌面应用、IDE 扩展 | live | live | — | ✓ | ✓ |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/cursor-for-dark.svg"><img src="docs/assets/agents/cursor-for-light.svg" width="16" height="16" alt="Cursor"></picture> [Cursor](docs/agents/cursor.md) | Agents 窗口和编辑器对话 | live | ✓ | ✓ | — | live |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/githubcopilot-for-dark.svg"><img src="docs/assets/agents/githubcopilot-for-light.svg" width="16" height="16" alt="GitHub Copilot"></picture> [VS Code](docs/agents/vscode.md) | GitHub Copilot Chat（Ask、Edit、Agent 模式），也支持 Insiders | live | live | live | ✓ | live |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/opencode-for-dark.svg"><img src="docs/assets/agents/opencode-for-light.svg" width="16" height="16" alt="OpenCode"></picture> [OpenCode](docs/agents/opencode.md) | 包含 DeepSeek | ✓ | — | ✓ | — | ✓ |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/opencode-for-dark.svg"><img src="docs/assets/agents/opencode-for-light.svg" width="16" height="16" alt="OpenCode"></picture> [OpenCode](docs/agents/opencode.md) | 包含 DeepSeek | ✓ | ✓ | ✓ | ✓ | ✓ |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/hermesagent-for-dark.svg"><img src="docs/assets/agents/hermesagent-for-light.svg" width="16" height="16" alt="Hermes Agent"></picture> [Hermes](docs/agents/hermes.md) | CLI 和聊天网关 | ✓ | ✓ | — | ✓ | ✓ |
 
 **live**：已在有记录的真实会话中见到。**✓**：代码能显示，但还没有实时记录（指南
