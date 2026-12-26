@@ -34,13 +34,12 @@ struct ClaudeCodeAdapterTests {
         #expect(adapter.discoverSessionsSafely().isEmpty)
     }
 
-    @Test func lastEventIsPermissionPrompt() throws {
-        // The fixture ends with a `permission-mode` record, which means the
-        // agent is parked on an approval prompt regardless of the earlier
-        // assistant `end_turn`.
+    @Test func aTrailingPermissionModeRecordIsNotAPrompt() throws {
+        // The fixture ends with a `permission-mode` record. It says which mode
+        // is on, so the earlier assistant `end_turn` still decides.
         let adapter = ClaudeCodeAdapter(file: fixtureURL("Fixtures/claude_session.jsonl"))
         let session = try #require(adapter.discoverSessions().first)
-        #expect(session.lastEvent == .permissionPrompt)
+        #expect(session.lastEvent == .turnComplete)
     }
 
     private func lastEvent(ofTranscript prompt: String) throws -> LastEventKind? {

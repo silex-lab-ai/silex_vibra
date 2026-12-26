@@ -275,9 +275,17 @@ struct CodexCheckpoint: AdapterCheckpoint {
     var latest: Date?
     var lastRecordType: String?
     var lastEventKind: String?
+    /// The latest `turn_aborted` was Codex's own doing (an error, a spent
+    /// budget), not a person's.
+    var abortedByCodex = false
     /// False when the latest turn was started by a Codex app automation or a
     /// fleet dispatch: its end is a delivered result, not a question.
     var lastTurnIsHumans = true
+
+    /// Events about the thread that Codex can write between turns.
+    private static let threadEvents: Set<String> = [
+        "thread_settings_applied", "thread_goal_updated", "thread_rolled_back",
+    ]
 
     mutating func fold(_ line: String) {
         guard let record = jsonObject(line) else { return }
@@ -291,7 +299,12 @@ struct CodexCheckpoint: AdapterCheckpoint {
         if type == "event_msg",
            let payload = record["payload"] as? [String: Any],
            let eventType = payload["type"] as? String {
-            lastEventKind = eventType
+            // A settings or goal change says nothing about the turn.
+            if !Self.threadEvents.contains(eventType) { lastEventKind = eventType }
+            if eventType == "turn_aborted" {
+                abortedByCodex = payload["error"] is [String: Any]
+                    || payload["reason"] as? String == "budget_limited"
+            }
             if eventType == "task_started" {
                 lastTurnIsHumans = !codexTurnIsAutomation(payload)
             }
@@ -368,6 +381,9 @@ struct CodexCheckpoint: AdapterCheckpoint {
         switch lastEventKind {
         case "task_complete":
             lastEvent = lastTurnIsHumans ? .turnComplete : .settled
+        case "turn_aborted":
+            // You know about a turn you stopped. One Codex gave up on is news.
+            lastEvent = abortedByCodex && lastTurnIsHumans ? .turnComplete : .settled
         case "task_started", "item_completed", "token_count":
             lastEvent = .producing
         default:

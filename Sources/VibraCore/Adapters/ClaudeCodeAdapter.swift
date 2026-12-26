@@ -188,7 +188,6 @@ struct ClaudeCheckpoint: AdapterCheckpoint {
     var sampler = ClaudeUsageSampler()
     var earliest: Date?
     var latest: Date?
-    var lastRecordType: String?
     var lastAssistantStopReason: String?
     var scheduledTask: String?
     var entrypoint: String?
@@ -202,7 +201,6 @@ struct ClaudeCheckpoint: AdapterCheckpoint {
         parsedRecords += 1
 
         let type = record["type"] as? String
-        if let type { lastRecordType = type }
 
         let timestamp = (record["timestamp"] as? String).flatMap(parseISODate)
         if let ts = timestamp {
@@ -272,12 +270,11 @@ struct ClaudeCheckpoint: AdapterCheckpoint {
         let started = earliest ?? fallbackDate
         let last = latest ?? started
 
-        // A trailing permission-mode record means the agent is parked on an
-        // approval prompt; otherwise the last assistant stop_reason decides.
+        // The last assistant stop_reason decides. A `permission-mode` record
+        // only says which mode is on; an approval prompt writes nothing here
+        // and comes from the live status (`Session.enriched`).
         let lastEvent: LastEventKind
-        if lastRecordType == "permission-mode" {
-            lastEvent = .permissionPrompt
-        } else if apiRetry != nil {
+        if apiRetry != nil {
             // The stop reason is the previous turn's. The agent is mid-request.
             lastEvent = .producing
         } else {
