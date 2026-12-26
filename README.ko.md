@@ -192,7 +192,7 @@ Homebrew 앱은 `$(brew --prefix vibra)/Vibra.app`에 있으며 직접 설치한
 | <img src="docs/assets/agents/codex.svg" width="16" height="16" alt="Codex"> [Codex](docs/agents/codex.md) | CLI, `codex exec`, 데스크톱 앱, IDE 확장 | live | live | — | ✓ | ✓ |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/cursor-for-dark.svg"><img src="docs/assets/agents/cursor-for-light.svg" width="16" height="16" alt="Cursor"></picture> [Cursor](docs/agents/cursor.md) | Agents 창과 편집기 채팅 | live | ✓ | ✓ | — | live |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/githubcopilot-for-dark.svg"><img src="docs/assets/agents/githubcopilot-for-light.svg" width="16" height="16" alt="GitHub Copilot"></picture> [VS Code](docs/agents/vscode.md) | GitHub Copilot Chat(Ask, Edit, Agent 모드), Insiders 포함 | live | live | live | ✓ | live |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/opencode-for-dark.svg"><img src="docs/assets/agents/opencode-for-light.svg" width="16" height="16" alt="OpenCode"></picture> [OpenCode](docs/agents/opencode.md) | DeepSeek 포함 | ✓ | — | ✓ | — | ✓ |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/opencode-for-dark.svg"><img src="docs/assets/agents/opencode-for-light.svg" width="16" height="16" alt="OpenCode"></picture> [OpenCode](docs/agents/opencode.md) | DeepSeek 포함 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/hermesagent-for-dark.svg"><img src="docs/assets/agents/hermesagent-for-light.svg" width="16" height="16" alt="Hermes Agent"></picture> [Hermes](docs/agents/hermes.md) | CLI 및 채팅 게이트웨이 | ✓ | ✓ | — | ✓ | ✓ |
 
 **live**: 기록된 실제 세션에서 관찰됨. **✓**: 코드로는 표시할 수 있지만 아직 라이브

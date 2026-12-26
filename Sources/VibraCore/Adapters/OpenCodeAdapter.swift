@@ -6,8 +6,9 @@ import SQLite3
 /// Security contract (all mandatory):
 /// - The file is opened read-only (`SQLITE_OPEN_READONLY` plus a `mode=ro`
 ///   file URI), so Vibra is structurally incapable of corrupting the live DB.
-/// - Only a hardcoded allowlist of columns on the `session` table is read.
-///   `SELECT *` is never used.
+/// - Only a hardcoded allowlist of columns on one session table is read:
+///   OpenCode 2's `session_v2`, else OpenCode 1's `session`. `SELECT *` is
+///   never used.
 /// - The `account`, `credential`, `account_state`, and `control_account`
 ///   tables (which hold tokens) are never referenced.
 /// - Raw rows are never logged, printed, or surfaced; errors are generic.
@@ -77,26 +78,40 @@ public struct OpenCodeAdapter: AgentAdapter {
 
     // MARK: - Allowlist
 
-    /// The single table this adapter may read.
-    static let allowedTables = ["session"]
+    /// The only tables this adapter may read. One query reads one of them.
+    static let allowedTables = ["session_v2", "session"]
 
-    /// The exact columns read from `session`.
+    /// The columns read from either table.
     static let sessionColumns = [
         "id", "directory", "title", "model",
         "tokens_input", "tokens_output",
         "tokens_cache_read", "tokens_cache_write",
-        "time_created", "time_updated", "permission",
+        "time_created", "time_updated",
     ]
 
-    /// The only SELECT this adapter emits.
-    static let sessionSelectSQL =
+    /// OpenCode 1's approval signal.
+    static let v1Columns = ["permission"]
+
+    /// How OpenCode 2 records a run: `time_busy` is the start of the latest
+    /// one and `time_idle` the end of the latest finished one.
+    static let v2Columns = ["time_busy", "time_idle", "idle_outcome", "parent_id", "time_archived"]
+
+    private static let sharedSelect =
         "SELECT id, directory, title, model, tokens_input, tokens_output, " +
-        "tokens_cache_read, tokens_cache_write, " +
-        "time_created, time_updated, permission FROM session ORDER BY time_updated DESC"
+        "tokens_cache_read, tokens_cache_write, time_created, time_updated, "
+
+    static let v1SelectSQL = sharedSelect +
+        "permission FROM session ORDER BY time_updated DESC"
+
+    static let v2SelectSQL = sharedSelect +
+        "time_busy, time_idle, idle_outcome, parent_id, time_archived FROM session_v2 ORDER BY time_updated DESC"
+
+    static let v1SchemaSQL = "PRAGMA table_info(session)"
+    static let v2SchemaSQL = "PRAGMA table_info(session_v2)"
 
     /// Every SQL string this adapter can emit, surfaced for the security test.
     static var allSQL: [String] {
-        [sessionSelectSQL, "PRAGMA table_info(session)"]
+        [v1SelectSQL, v2SelectSQL, v1SchemaSQL, v2SchemaSQL]
     }
 
     // MARK: - Discovery
@@ -113,10 +128,18 @@ public struct OpenCodeAdapter: AgentAdapter {
         }
         defer { sqlite3_close(db) }
 
-        guard try verifySchema(db) else { throw SourceSchemaError() }
+        // OpenCode 2 copies the old sessions into `session_v2` and leaves
+        // `session` behind, so the old table is stale once the new one exists.
+        let v2Seen = try columns(db, Self.v2SchemaSQL)
+        let isV2 = !v2Seen.isEmpty
+        let seen = isV2 ? v2Seen : try columns(db, Self.v1SchemaSQL)
+        guard seen.isSuperset(of: Self.sessionColumns + (isV2 ? Self.v2Columns : Self.v1Columns)) else {
+            throw SourceSchemaError()
+        }
 
+        let select = isV2 ? Self.v2SelectSQL : Self.v1SelectSQL
         var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(db, Self.sessionSelectSQL, -1, &statement, nil) == SQLITE_OK,
+        guard sqlite3_prepare_v2(db, select, -1, &statement, nil) == SQLITE_OK,
               let statement else {
             throw OpenCodeError.unavailable
         }
@@ -134,8 +157,7 @@ public struct OpenCodeAdapter: AgentAdapter {
             let cacheRead = columnInt(statement, 6)
             let cacheWrite = columnInt(statement, 7)
             let createdMS = columnInt(statement, 8)
-            let updatedMS = columnInt(statement, 9)
-            let permission = columnText(statement, 10)
+            var activeMS = columnInt(statement, 9)
 
             let usage = TokenUsage(
                 input: input,
@@ -144,12 +166,23 @@ public struct OpenCodeAdapter: AgentAdapter {
                 cacheRead: cacheRead
             )
 
-            // OpenCode's only sitting-on-approval signal is a non-empty
-            // `permission` column. There is no reliable "producing" vs
-            // "turn complete" marker in the session table, so anything else
-            // is `.unknown`.
-            let lastEvent: LastEventKind =
-                (permission?.isEmpty == false) ? .permissionPrompt : .unknown
+            let lastEvent: LastEventKind
+            if isV2 {
+                let busyMS = columnInt(statement, 10)
+                let idleMS = columnInt(statement, 11)
+                activeMS = max(activeMS, busyMS, idleMS)
+                lastEvent = Self.lastEvent(
+                    isRunning: busyMS > idleMS,
+                    outcome: columnText(statement, 12),
+                    isSubagent: columnText(statement, 13) != nil,
+                    isArchived: columnInt(statement, 14) > 0
+                )
+            } else {
+                // OpenCode 1's only sitting-on-approval signal is a non-empty
+                // `permission` column. It has no reliable "producing" vs
+                // "turn complete" marker, so anything else is `.unknown`.
+                lastEvent = columnText(statement, 10)?.isEmpty == false ? .permissionPrompt : .unknown
+            }
 
             sessions.append(Session(
                 id: id,
@@ -158,7 +191,7 @@ public struct OpenCodeAdapter: AgentAdapter {
                 model: model,
                 state: .idle,
                 startedAt: Date(timeIntervalSince1970: Double(createdMS) / 1000.0),
-                lastActivity: Date(timeIntervalSince1970: Double(updatedMS) / 1000.0),
+                lastActivity: Date(timeIntervalSince1970: Double(activeMS) / 1000.0),
                 usage: usage,
                 title: title,
                 lastEvent: lastEvent
@@ -167,14 +200,28 @@ public struct OpenCodeAdapter: AgentAdapter {
         return sessions
     }
 
-    // MARK: - Schema verification
+    /// OpenCode 2 writes nothing to this table when it asks for approval, so
+    /// that state reads as a running one. A subagent's end is not a question
+    /// for anyone, and neither is a run you stopped.
+    private static func lastEvent(
+        isRunning: Bool, outcome: String?, isSubagent: Bool, isArchived: Bool
+    ) -> LastEventKind {
+        if isArchived { return .settled }
+        if isRunning { return .producing }
+        switch outcome {
+        case "succeeded", "failed": return isSubagent ? .settled : .turnComplete
+        case "interrupted": return .settled
+        default: return .unknown
+        }
+    }
 
-    /// Confirms every allowlisted column exists before querying. A mismatch
-    /// (e.g. a newer OpenCode schema) throws rather than falling back to a
-    /// broader query; a PRAGMA that cannot even be prepared is a read failure.
-    private func verifySchema(_ db: OpaquePointer?) throws -> Bool {
+    // MARK: - Schema
+
+    /// The columns a table has, empty when there is no such table. A PRAGMA
+    /// that cannot even be prepared is a read failure.
+    private func columns(_ db: OpaquePointer?, _ pragma: String) throws -> Set<String> {
         var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(db, "PRAGMA table_info(session)", -1, &statement, nil) == SQLITE_OK else {
+        guard sqlite3_prepare_v2(db, pragma, -1, &statement, nil) == SQLITE_OK else {
             throw OpenCodeError.unavailable
         }
         defer { sqlite3_finalize(statement) }
@@ -183,7 +230,7 @@ public struct OpenCodeAdapter: AgentAdapter {
         while sqlite3_step(statement) == SQLITE_ROW {
             if let name = columnText(statement, 1) { present.insert(name) }
         }
-        return Self.sessionColumns.allSatisfy { present.contains($0) }
+        return present
     }
 
     // MARK: - Column accessors
