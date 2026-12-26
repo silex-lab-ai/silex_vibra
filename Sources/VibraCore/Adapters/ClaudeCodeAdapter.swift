@@ -180,6 +180,7 @@ struct ClaudeCheckpoint: AdapterCheckpoint {
     var gitBranch: String?
     var model: String?
     var context: ContextUse?
+    var apiRetry: APIRetry?
     /// Usage, by model, of every response the sampler has made final. The
     /// session's usage is this plus the response still pending in the sampler,
     /// so a response split across two reads or two polls is counted once.
@@ -230,6 +231,17 @@ struct ClaudeCheckpoint: AdapterCheckpoint {
             lastPromptIsDispatch = isFleetDispatch(content)
         }
 
+        // The next prompt, tool result or response of the main thread ends a
+        // retry. The error's own text is never read.
+        if record["isSidechain"] as? Bool != true {
+            if type == "user" || type == "assistant" {
+                apiRetry = nil
+            } else if type == "system", record["subtype"] as? String == "api_error",
+                      let attempt = record["retryAttempt"] as? Int, let limit = record["maxRetries"] as? Int {
+                apiRetry = APIRetry(attempt: attempt, limit: limit)
+            }
+        }
+
         // A compaction replaces the context before any response measures it.
         if type == "system", record["subtype"] as? String == "compact_boundary" {
             let metadata = record["compactMetadata"] as? [String: Any]
@@ -265,6 +277,9 @@ struct ClaudeCheckpoint: AdapterCheckpoint {
         let lastEvent: LastEventKind
         if lastRecordType == "permission-mode" {
             lastEvent = .permissionPrompt
+        } else if apiRetry != nil {
+            // The stop reason is the previous turn's. The agent is mid-request.
+            lastEvent = .producing
         } else {
             switch lastAssistantStopReason {
             case "tool_use": lastEvent = .producing
@@ -290,6 +305,7 @@ struct ClaudeCheckpoint: AdapterCheckpoint {
             usage: usageByModel.values.reduce(.zero, +),
             usageByModel: usageByModel,
             context: context,
+            apiRetry: apiRetry,
             lastEvent: lastEvent,
             scheduledTask: scheduledTask,
             entrypoint: entrypoint
