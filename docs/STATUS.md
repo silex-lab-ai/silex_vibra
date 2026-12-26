@@ -384,8 +384,8 @@ approval; the certificate is what makes that approval outlive rebuilds.
 | OpenCode not locatable | Its sessions cannot be jumped to at all. | Needs a published pid link |
 | OpenCode usage cannot be dated | Its tokens appear on a separate "undated" line in the report. | Needs per-record timestamps |
 | OpenCode `ev=unknown` | Rarely reports `needs approval`. The column is read and tested; the live transition has never been observed. | Observe a real approval prompt |
-| Ad-hoc signed | macOS refuses notification authorization until enabled by hand. | P3.1 — needs a paid Apple account |
-| ~~Repo is private~~ | *Resolved:* the repository is public under Apache 2.0. Install is still source-only — see P3.1. | — |
+| Homebrew and source builds are ad-hoc signed | macOS refuses notification authorization until enabled by hand. | Use the signed DMG, published since 0.6.1 |
+| ~~Repo is private~~ | *Resolved:* the repository is public under Apache 2.0. A signed DMG is published since 0.6.1. | — |
 
 ## Honest note on the cost figures
 
