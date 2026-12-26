@@ -25,6 +25,7 @@ public struct SessionMenuModel: Sendable, Equatable {
     public let detailRows: [MenuRow]
     public let emptyMessage: String?
     public let notices: [String]
+    public let weeklyLimitLine: String?
 
     public static func build(_ snapshot: StatusSnapshot, now: Date) -> SessionMenuModel {
         let titles = disambiguatedLabels(for: snapshot.sessions)
@@ -63,7 +64,8 @@ public struct SessionMenuModel: Sendable, Equatable {
             sections: sections,
             detailRows: sections.flatMap(\.rows),
             emptyMessage: emptyMessage(for: snapshot),
-            notices: notices(for: snapshot, now: now)
+            notices: notices(for: snapshot, now: now),
+            weeklyLimitLine: snapshot.codexWeeklyLimit.flatMap { weeklyLimitText($0, now: now) }
         )
     }
 
@@ -249,6 +251,26 @@ private func waitingText(_ base: String, _ start: AttentionStart?, _ now: Date) 
     }
 }
 
+func retryText(_ retry: APIRetry) -> String {
+    "The last API request failed; retry \(retry.attempt) of \(retry.limit) is the latest record"
+}
+
+/// "152k of 258k tokens (59%)", or "152k tokens" when the agent does not record
+/// the size of the window. Rounded down, so it never reads full early.
+func contextText(_ context: ContextUse) -> String {
+    func short(_ tokens: Int) -> String { tokens < 1000 ? "\(tokens)" : "\(tokens / 1000)k" }
+    guard let window = context.window, window > 0 else { return "\(short(context.tokens)) tokens" }
+    return "\(short(context.tokens)) of \(short(window)) tokens (\(context.tokens * 100 / window)%)"
+}
+
+/// Nil once the week has reset: the snapshot can be older than the open menu.
+func weeklyLimitText(_ limit: CodexWeeklyLimit, now: Date) -> String? {
+    guard limit.resetsAt > now else { return nil }
+    return "Codex weekly limit: \(Int(limit.usedPercent))% used · resets in "
+        + "\(formatDuration(limit.resetsAt.timeIntervalSince(now))) · as of "
+        + "\(formatDuration(now.timeIntervalSince(limit.observedAt))) ago"
+}
+
 func tooltipText(_ session: Session) -> String {
     let tokens = session.usage.total > 0 ? "\(session.usage.total)" : "none reported"
     let action: String
@@ -265,7 +287,9 @@ func tooltipText(_ session: Session) -> String {
                 + "process, so click opens details."
         }
     }
-    return "\(session.cwd)\n\(session.model ?? "unknown model")\nTokens: \(tokens)\n\n\(action)"
+    let context = session.context.map { "\nContext: \(contextText($0))" } ?? ""
+    let retry = session.apiRetry.map { "\n\(retryText($0))" } ?? ""
+    return "\(session.cwd)\n\(session.model ?? "unknown model")\nTokens: \(tokens)\(context)\(retry)\n\n\(action)"
 }
 
 private extension MenuSectionKind {

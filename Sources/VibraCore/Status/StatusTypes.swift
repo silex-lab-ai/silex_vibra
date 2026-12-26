@@ -41,14 +41,17 @@ public struct StatusSnapshot: Sendable, Equatable {
     public var sessions: [Session]
     public var health: [AgentKind: SourceHealth]
     public var attention: [SessionKey: AttentionStart]
+    public var codexWeeklyLimit: CodexWeeklyLimit?
 
     public init(
         sessions: [Session] = [],
         health: [AgentKind: SourceHealth] = [:],
-        attention: [SessionKey: AttentionStart] = [:]
+        attention: [SessionKey: AttentionStart] = [:],
+        codexWeeklyLimit: CodexWeeklyLimit? = nil
     ) {
         self.sessions = sessions
         self.health = health
         self.attention = attention
+        self.codexWeeklyLimit = codexWeeklyLimit
     }
 }

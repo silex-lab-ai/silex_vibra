@@ -1,6 +1,11 @@
 # Vibra — current status
 
-**0.6.1** (in release). The first published prebuilt app: the signed,
+**0.7.0** (in release). Corrects token counts and cost estimates for Claude
+Code and Codex, and shows the model in use, how full the context is, Claude
+Code API retries and the Codex weekly limit. Signed and notarized DMG, as
+0.6.1.
+
+**0.6.1** (2026-12-08). The first published prebuilt app: the signed,
 notarized universal DMG from 0.6.0, plus a fix to `Vibra --jump`, which now
 prefers a running session over a finished one with the same name.
 

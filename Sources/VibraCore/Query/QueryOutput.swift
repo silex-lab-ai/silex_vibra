@@ -20,6 +20,20 @@ public struct QueryOutput: Encodable, Sendable {
         public let cacheCreation: Int
     }
 
+    /// `window` is `null` when the agent does not record it.
+    public struct Context: Encodable, Sendable, Equatable {
+        public let tokens: Int
+        public let window: Int?
+
+        enum CodingKeys: String, CodingKey { case tokens, window }
+
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(tokens, forKey: .tokens)
+            try c.encode(window, forKey: .window)
+        }
+    }
+
     public struct Row: Encodable, Sendable, Equatable {
         public let agent: String
         public let id: String
@@ -33,6 +47,7 @@ public struct QueryOutput: Encodable, Sendable {
         public let startedAt: Date
         public let model: String?
         public let tokens: Tokens
+        public let context: Context?
         /// Nil — encoded as `null`, never 0 — when the model has no published
         /// rate. Free and unknown must not look the same.
         public let estimatedCostUSD: Double?
@@ -40,7 +55,7 @@ public struct QueryOutput: Encodable, Sendable {
 
         enum CodingKeys: String, CodingKey {
             case agent, id, project, cwd, gitBranch, state, needsAttention, lastEvent
-            case lastActivity, startedAt, model, tokens, estimatedCostUSD, unattended
+            case lastActivity, startedAt, model, tokens, context, estimatedCostUSD, unattended
         }
 
         // Written by hand so optionals are `null` rather than missing keys:
@@ -59,6 +74,7 @@ public struct QueryOutput: Encodable, Sendable {
             try c.encode(startedAt, forKey: .startedAt)
             try c.encode(model, forKey: .model)
             try c.encode(tokens, forKey: .tokens)
+            try c.encode(context, forKey: .context)
             try c.encode(estimatedCostUSD, forKey: .estimatedCostUSD)
             try c.encode(unattended, forKey: .unattended)
         }
@@ -67,16 +83,30 @@ public struct QueryOutput: Encodable, Sendable {
     public let generatedAt: Date
     public let settings: Settings
     public let sessions: [Row]
+    /// Account-wide, so the session filters do not apply to it.
+    public let codexWeeklyLimit: CodexWeeklyLimit?
+
+    enum CodingKeys: String, CodingKey { case generatedAt, settings, sessions, codexWeeklyLimit }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(generatedAt, forKey: .generatedAt)
+        try c.encode(settings, forKey: .settings)
+        try c.encode(sessions, forKey: .sessions)
+        try c.encode(codexWeeklyLimit, forKey: .codexWeeklyLimit)
+    }
 
     public init(
         sessions: [Session],
         settings: VibraSettings,
+        codexWeeklyLimit: CodexWeeklyLimit? = nil,
         now: Date,
         attentionOnly: Bool = false,
         agent: AgentKind? = nil
     ) {
         let aggregator = UsageAggregator()
         self.generatedAt = now
+        self.codexWeeklyLimit = codexWeeklyLimit
         self.settings = Settings(
             stallThresholdSeconds: settings.stallThresholdSeconds,
             attentionDecaySeconds: settings.attentionDecaySeconds,
@@ -104,6 +134,7 @@ public struct QueryOutput: Encodable, Sendable {
                         cacheRead: s.usage.cacheRead,
                         cacheCreation: s.usage.cacheCreation
                     ),
+                    context: s.context.map { Context(tokens: $0.tokens, window: $0.window) },
                     estimatedCostUSD: aggregator.cost(for: s),
                     unattended: s.isUnattended
                 )

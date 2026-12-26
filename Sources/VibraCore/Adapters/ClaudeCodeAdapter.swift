@@ -179,10 +179,12 @@ struct ClaudeCheckpoint: AdapterCheckpoint {
     var cwd: String?
     var gitBranch: String?
     var model: String?
-    /// Usage of every response the sampler has made final. The session's
-    /// usage is this plus the response still pending in the sampler, so a
-    /// response split across two reads or two polls is counted once.
-    var committed = TokenUsage.zero
+    var context: ContextUse?
+    var apiRetry: APIRetry?
+    /// Usage, by model, of every response the sampler has made final. The
+    /// session's usage is this plus the response still pending in the sampler,
+    /// so a response split across two reads or two polls is counted once.
+    var committed: [String: TokenUsage] = [:]
     var sampler = ClaudeUsageSampler()
     var earliest: Date?
     var latest: Date?
@@ -229,13 +231,36 @@ struct ClaudeCheckpoint: AdapterCheckpoint {
             lastPromptIsDispatch = isFleetDispatch(content)
         }
 
+        // The next prompt, tool result or response of the main thread ends a
+        // retry. The error's own text is never read.
+        if record["isSidechain"] as? Bool != true {
+            if type == "user" || type == "assistant" {
+                apiRetry = nil
+            } else if type == "system", record["subtype"] as? String == "api_error",
+                      let attempt = record["retryAttempt"] as? Int, let limit = record["maxRetries"] as? Int {
+                apiRetry = APIRetry(attempt: attempt, limit: limit)
+            }
+        }
+
+        // A compaction replaces the context before any response measures it.
+        if type == "system", record["subtype"] as? String == "compact_boundary" {
+            let metadata = record["compactMetadata"] as? [String: Any]
+            context = (metadata?["postTokens"] as? Int).map { ContextUse(tokens: $0) }
+        }
+
         guard type == "assistant" else { return }
         guard let message = record["message"] as? [String: Any] else { return }
 
-        if model == nil { model = message["model"] as? String }
+        // An inline subagent has a model and a context of its own, and a
+        // `<synthetic>` record is a notice that no model wrote.
+        if record["isSidechain"] as? Bool != true,
+           let name = message["model"] as? String, name != "<synthetic>" {
+            model = name
+            if let usage = ClaudeUsageSampler.usage(in: message) { context = ContextUse(tokens: usage.total) }
+        }
         if let stopReason = message["stop_reason"] as? String { lastAssistantStopReason = stopReason }
         for sample in sampler.add(record: record, timestamp: timestamp, detail: false) {
-            committed += sample.usage
+            committed[sample.model ?? "", default: .zero] += sample.usage
         }
     }
 
@@ -252,12 +277,20 @@ struct ClaudeCheckpoint: AdapterCheckpoint {
         let lastEvent: LastEventKind
         if lastRecordType == "permission-mode" {
             lastEvent = .permissionPrompt
+        } else if apiRetry != nil {
+            // The stop reason is the previous turn's. The agent is mid-request.
+            lastEvent = .producing
         } else {
             switch lastAssistantStopReason {
             case "tool_use": lastEvent = .producing
             case "end_turn": lastEvent = lastPromptIsDispatch ? .settled : .turnComplete
             default: lastEvent = .unknown
             }
+        }
+
+        var usageByModel = committed
+        if let pending = sampler.pendingSample {
+            usageByModel[pending.model ?? "", default: .zero] += pending.usage
         }
 
         return Session(
@@ -269,7 +302,10 @@ struct ClaudeCheckpoint: AdapterCheckpoint {
             state: .idle,
             startedAt: started,
             lastActivity: last,
-            usage: committed + sampler.pendingUsage,
+            usage: usageByModel.values.reduce(.zero, +),
+            usageByModel: usageByModel,
+            context: context,
+            apiRetry: apiRetry,
             lastEvent: lastEvent,
             scheduledTask: scheduledTask,
             entrypoint: entrypoint
@@ -299,7 +335,7 @@ struct ClaudeUsageSampler: UsageSampler {
         self.isSubagent = isSubagent
     }
 
-    var pendingUsage: TokenUsage { pending?.sample.usage ?? .zero }
+    var pendingSample: UsageSample? { pending?.sample }
 
     mutating func add(_ lines: [String]) -> [UsageSample] {
         var final: [UsageSample] = []
@@ -321,21 +357,13 @@ struct ClaudeUsageSampler: UsageSampler {
     mutating func add(record: [String: Any], timestamp: Date?, detail: Bool) -> [UsageSample] {
         guard record["type"] as? String == "assistant",
               let message = record["message"] as? [String: Any],
-              let u = message["usage"] as? [String: Any]
+              let usage = Self.usage(in: message)
         else { return [] }
 
-        let cacheCreation = jsonInt(u["cache_creation_input_tokens"])
-        let oneHour = jsonInt((u["cache_creation"] as? [String: Any])?["ephemeral_1h_input_tokens"])
         let sample = UsageSample(
             timestamp: timestamp,
             model: message["model"] as? String,
-            usage: TokenUsage(
-                input: jsonInt(u["input_tokens"]),
-                output: jsonInt(u["output_tokens"]),
-                cacheCreation: cacheCreation,
-                cacheCreation1h: min(oneHour, cacheCreation),
-                cacheRead: jsonInt(u["cache_read_input_tokens"])
-            ),
+            usage: usage,
             toolNames: detail ? Self.toolNames(in: message) : [],
             project: detail ? Self.projectName(ofCWD: record["cwd"] as? String) : nil,
             isSidechain: record["isSidechain"] as? Bool == true
@@ -361,6 +389,19 @@ struct ClaudeUsageSampler: UsageSampler {
             final.append(sample)
         }
         return final
+    }
+
+    static func usage(in message: [String: Any]) -> TokenUsage? {
+        guard let u = message["usage"] as? [String: Any] else { return nil }
+        let cacheCreation = jsonInt(u["cache_creation_input_tokens"])
+        let oneHour = jsonInt((u["cache_creation"] as? [String: Any])?["ephemeral_1h_input_tokens"])
+        return TokenUsage(
+            input: jsonInt(u["input_tokens"]),
+            output: jsonInt(u["output_tokens"]),
+            cacheCreation: cacheCreation,
+            cacheCreation1h: min(oneHour, cacheCreation),
+            cacheRead: jsonInt(u["cache_read_input_tokens"])
+        )
     }
 
     mutating func finish() -> [UsageSample] {

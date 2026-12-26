@@ -34,16 +34,23 @@ Exit 0 with one JSON object on stdout; exit 1 on failure.
     "gitBranch": "main", "state": "awaitingInput", "needsAttention": true,
     "lastEvent": "turnComplete", "lastActivity": "…", "startedAt": "…",
     "model": "…", "tokens": {"input": 0, "output": 0, "cacheRead": 0, "cacheCreation": 0},
+    "context": {"tokens": 152000, "window": 258400},
     "estimatedCostUSD": 0.12, "unattended": false
-  }]
+  }],
+  "codexWeeklyLimit": {"usedPercent": 42, "resetsAt": "…", "observedAt": "…"}
 }
 ```
 
 - `state`: `working`, `awaitingInput` (your turn), `blocked` (needs approval),
   `stalled` (went quiet mid-turn), `idle`.
 - Every key is always present; unknown values are `null`.
-  `estimatedCostUSD` is `null` when the model has no published rate — never 0.
+  `estimatedCostUSD` is `null` when a model the session used has no published rate — never 0.
   It is an API-price estimate, not a bill.
+- `context` is the size of the latest prompt and its reply, or of the compacted
+  context after a compaction. Only Claude Code and Codex report it, and only
+  Codex reports `window`.
+- `codexWeeklyLimit` is the ChatGPT plan's weekly Codex allowance for the whole
+  account, as of `observedAt`. `null` when no reading exists or its week has reset.
 - Only sessions active within `activityWindowSeconds` are listed.
 - `unattended` sessions (`claude -p`, scheduled tasks, `codex exec`, Hermes
   subagents) finishing their turn is not a question for anyone.

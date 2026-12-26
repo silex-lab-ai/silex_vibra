@@ -215,6 +215,8 @@ final class SessionDetailWindowController: NSObject, RenderableWindow {
         }
         rows += [
             ("Data source", model.healthLine),
+            ("Model", model.modelLine),
+            ("Context", model.contextLine),
             ("Tokens", model.tokensLine),
             ("Project", model.cwd),
         ]

@@ -223,6 +223,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             menu.addItem(.separator())
         }
 
+        if let line = model.weeklyLimitLine {
+            let item = NSMenuItem(title: line, action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            menu.addItem(item)
+        }
         let report = NSMenuItem(title: "Usage Report…", action: #selector(showReport), keyEquivalent: "u")
         report.target = self
         menu.addItem(report)

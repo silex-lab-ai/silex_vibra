@@ -1,5 +1,30 @@
 import Foundation
 
+/// How full a session's context was after its latest response or compaction.
+public struct ContextUse: Codable, Sendable, Equatable {
+    public let tokens: Int
+    /// The model's context window, when the agent records it. Codex does;
+    /// Claude Code does not.
+    public let window: Int?
+
+    public init(tokens: Int, window: Int? = nil) {
+        self.tokens = tokens
+        self.window = window
+    }
+}
+
+/// A failed API request the agent is trying again, when that is the last thing
+/// the session recorded.
+public struct APIRetry: Codable, Sendable, Equatable {
+    public let attempt: Int
+    public let limit: Int
+
+    public init(attempt: Int, limit: Int) {
+        self.attempt = attempt
+        self.limit = limit
+    }
+}
+
 /// One observed agent session, normalized across all three sources.
 ///
 /// `id` is the agent's own session identifier, not something Vibra invents, so
@@ -12,12 +37,19 @@ public struct Session: Identifiable, Codable, Sendable, Equatable {
     /// label and for the terminal-jump lookup.
     public var cwd: String
     public var gitBranch: String?
+    /// The model in use now, which can differ from the one it started with.
     public var model: String?
 
     public var state: SessionState
     public var startedAt: Date
     public var lastActivity: Date
     public var usage: TokenUsage
+    /// `usage` split by the model that produced it, for an agent whose files
+    /// say so. Empty when they do not, and then `model` prices all of it. A
+    /// share whose model is unknown is under "".
+    public var usageByModel: [String: TokenUsage]
+    public var context: ContextUse?
+    public var apiRetry: APIRetry?
 
     /// Short human label, when the source provides one.
     public var title: String?
@@ -52,6 +84,9 @@ public struct Session: Identifiable, Codable, Sendable, Equatable {
         startedAt: Date,
         lastActivity: Date,
         usage: TokenUsage = .zero,
+        usageByModel: [String: TokenUsage] = [:],
+        context: ContextUse? = nil,
+        apiRetry: APIRetry? = nil,
         title: String? = nil,
         lastEvent: LastEventKind = .unknown,
         scheduledTask: String? = nil,
@@ -67,6 +102,9 @@ public struct Session: Identifiable, Codable, Sendable, Equatable {
         self.startedAt = startedAt
         self.lastActivity = lastActivity
         self.usage = usage
+        self.usageByModel = usageByModel
+        self.context = context
+        self.apiRetry = apiRetry
         self.title = title
         self.lastEvent = lastEvent
         self.scheduledTask = scheduledTask
