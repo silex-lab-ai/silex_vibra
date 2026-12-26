@@ -8,6 +8,8 @@ public struct SessionDetailModel: Sendable, Equatable {
     public let evidenceLine: String
     public let lastObservedLine: String
     public let healthLine: String
+    public let modelLine: String
+    public let contextLine: String
     public let tokensLine: String
     public let cwd: String
     public let returnRoute: ReturnRoute
@@ -34,6 +36,8 @@ public struct SessionDetailModel: Sendable, Equatable {
             lastObservedLine: "Last activity "
                 + "\(formatDuration(now.timeIntervalSince(session.lastActivity))) ago",
             healthLine: healthLine(session.agent, snapshot.health[session.agent], now),
+            modelLine: session.model ?? "Not reported",
+            contextLine: session.context.map(contextText) ?? "Not reported",
             tokensLine: session.usage.total > 0 ? "\(session.usage.total) tokens" : "None reported",
             cwd: session.cwd,
             returnRoute: ReturnRoute.of(session),

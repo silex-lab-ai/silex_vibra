@@ -249,6 +249,14 @@ private func waitingText(_ base: String, _ start: AttentionStart?, _ now: Date) 
     }
 }
 
+/// "152k of 258k tokens (59%)", or "152k tokens" when the agent does not record
+/// the size of the window. Rounded down, so it never reads full early.
+func contextText(_ context: ContextUse) -> String {
+    func short(_ tokens: Int) -> String { tokens < 1000 ? "\(tokens)" : "\(tokens / 1000)k" }
+    guard let window = context.window, window > 0 else { return "\(short(context.tokens)) tokens" }
+    return "\(short(context.tokens)) of \(short(window)) tokens (\(context.tokens * 100 / window)%)"
+}
+
 func tooltipText(_ session: Session) -> String {
     let tokens = session.usage.total > 0 ? "\(session.usage.total)" : "none reported"
     let action: String
@@ -265,7 +273,8 @@ func tooltipText(_ session: Session) -> String {
                 + "process, so click opens details."
         }
     }
-    return "\(session.cwd)\n\(session.model ?? "unknown model")\nTokens: \(tokens)\n\n\(action)"
+    let context = session.context.map { "\nContext: \(contextText($0))" } ?? ""
+    return "\(session.cwd)\n\(session.model ?? "unknown model")\nTokens: \(tokens)\(context)\n\n\(action)"
 }
 
 private extension MenuSectionKind {

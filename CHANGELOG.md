@@ -14,6 +14,12 @@
   no longer includes the cached tokens.
 - **Fix: the Usage Report prices Codex usage by the model that produced it**,
   not by the model or provider named when the session began.
+- **See the model in use and how full the context is.** The session window, the
+  menu tooltip and `--query` show both for Claude Code and Codex. Codex records
+  its context window, so it also gets a percentage. Claude Code does not.
+- **Fix: a session that switched models showed the first one** and priced
+  everything at its rate. Each model's share now has its own rate. Codex
+  sessions, which often showed only `openai` and no cost, now show both.
 - **Claude's 1-hour cache writes are priced at their own rate.** `--report
   --json` gains `cacheCreation1h`, the part of `cacheCreation` they make up.
 

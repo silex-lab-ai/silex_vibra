@@ -27,6 +27,17 @@ public struct TokenUsage: Codable, Sendable, Equatable {
 
     public static let zero = TokenUsage()
 
+    /// The change from an earlier reading of one cumulative counter.
+    func since(_ earlier: TokenUsage) -> TokenUsage {
+        TokenUsage(
+            input: input - earlier.input,
+            output: output - earlier.output,
+            cacheCreation: cacheCreation - earlier.cacheCreation,
+            cacheCreation1h: cacheCreation1h - earlier.cacheCreation1h,
+            cacheRead: cacheRead - earlier.cacheRead
+        )
+    }
+
     public var total: Int { input + output + cacheCreation + cacheRead }
 
     public static func + (lhs: TokenUsage, rhs: TokenUsage) -> TokenUsage {
