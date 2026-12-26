@@ -106,6 +106,38 @@ struct CodexAdapterTests {
         #expect(try lastEvent(ofRollout: dispatch) == .settled)
     }
 
+    private func abortedTurn(trigger: String = "user", _ abort: String) -> [String] {
+        [
+            #"{"timestamp":"2026-11-12T17:00:01.000Z","type":"event_msg","payload":{"type":"task_started","turn_attribution":{"turn_trigger":"\#(trigger)"}}}"#,
+            #"{"timestamp":"2026-11-12T17:00:02.000Z","type":"event_msg","payload":{"type":"item_completed"}}"#,
+            #"{"timestamp":"2026-11-12T17:00:03.000Z","type":"event_msg","payload":{"type":"turn_aborted",\#(abort)}}"#,
+        ]
+    }
+
+    @Test func aTurnYouStoppedEndsSettled() throws {
+        #expect(try lastEvent(ofRollout: abortedTurn(#""reason":"interrupted""#)) == .settled)
+        #expect(try lastEvent(ofRollout: abortedTurn(#""reason":"replaced","error":null"#)) == .settled)
+    }
+
+    @Test func aTurnCodexGaveUpOnIsTheirTurn() throws {
+        let failed = #""reason":"interrupted","error":{"message":"synthetic"}"#
+        #expect(try lastEvent(ofRollout: abortedTurn(failed)) == .turnComplete)
+        #expect(try lastEvent(ofRollout: abortedTurn(#""reason":"budget_limited""#)) == .turnComplete)
+        #expect(try lastEvent(ofRollout: abortedTurn(trigger: "automation_heartbeat_scheduled", failed)) == .settled)
+    }
+
+    @Test func aTurnAfterAStoppedOneCountsAgain() throws {
+        let stopped = abortedTurn(#""reason":"interrupted""#)
+        #expect(try lastEvent(ofRollout: stopped + stopped.prefix(2)) == .producing)
+        #expect(try lastEvent(ofRollout: stopped + turn(trigger: "user", prompt: "go on")) == .turnComplete)
+    }
+
+    @Test func aSettingsChangeBetweenTurnsIsNotWork() throws {
+        let change = #"{"timestamp":"2026-11-12T17:01:00.000Z","type":"event_msg","payload":{"type":"thread_settings_applied"}}"#
+        #expect(try lastEvent(ofRollout: turn(trigger: "user", prompt: "fix the build") + [change]) == .turnComplete)
+        #expect(try lastEvent(ofRollout: abortedTurn(#""reason":"interrupted""#) + [change]) == .settled)
+    }
+
     @Test func humanTurnAfterADispatchIsTheirTurnAgain() throws {
         let records = turn(trigger: "user", prompt: "Dispatch codex-impl-r4: read /tmp/p.txt")
             + turn(trigger: "user", prompt: "what did you change?")

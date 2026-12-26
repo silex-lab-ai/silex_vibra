@@ -21,13 +21,16 @@ these files — see [../privacy.md](../privacy.md).
   (`.turnComplete`). Only for a turn a human started. A turn whose
   `task_started.turn_attribution.turn_trigger` starts with `automation` (a
   Codex app scheduled task), or whose prompt opens with `Dispatch <id>:` (a
-  fleet planner's dispatch), ends idle (`.settled`).
+  fleet planner's dispatch), ends idle (`.settled`). Also from a `turn_aborted`
+  that Codex caused itself: it carries an `error`, or its reason is
+  `budget_limited`.
 - 🔴 **needs approval** — never, because `CodexCheckpoint` never emits
   `.permissionPrompt` (and no live-status enrichment applies to Codex).
 - 🟡 **stalled** — can show, from `.producing` that went quiet past the stall
   threshold (`StateEngine`).
 - ⚪️ **idle** — can show, from a `your turn` that decayed (older than the
-  attention decay) or an unrecognised last event.
+  attention decay), an unrecognised last event, or a `turn_aborted` you caused.
+  A settings or goal change between turns does not count as work.
 
 ## Verified vs. unverified
 
@@ -35,9 +38,10 @@ these files — see [../privacy.md](../privacy.md).
 |---|---|---|
 | working | observed live | [docs/STATUS.md@d40c4fb:263-264](https://github.com/silex-ai-lab/silex_vibra/blob/d40c4fb/docs/STATUS.md#L263-L264) ("`working` at t+2s"); `CodexAdapterTests.trailingItemCompletedMeansStillProducing` |
 | your turn | observed live | [docs/STATUS.md@d40c4fb:263-264](https://github.com/silex-ai-lab/silex_vibra/blob/d40c4fb/docs/STATUS.md#L263-L264) ("`awaitingInput` at t+4s"); `CodexAdapterTests.trailingTaskCompleteMeansTurnIsOver` |
-| needs approval | never shown | `CodexCheckpoint.buildSession` maps only `task_complete`/`task_started`/`item_completed`/`token_count`, never `.permissionPrompt` |
+| needs approval | never shown | `CodexCheckpoint.buildSession` maps only `task_complete`/`turn_aborted`/`task_started`/`item_completed`/`token_count`, never `.permissionPrompt` |
 | stalled | fixture-tested | `LivePipelineTests.classificationUsesThePassedStallThreshold` (`SettingsAndPipelineTests.swift`) (`.producing` quiet → stalled) |
 | idle | observed live | 2026-11-12: a scheduled automation run and two fleet seats that finished dispatches read idle; `CodexAdapterTests.scheduledAutomationRunEndsSettled`, `CodexAdapterTests.fleetDispatchEndsSettled` |
+| idle (stopped turn) | fixture-tested | `CodexAdapterTests.aTurnYouStoppedEndsSettled`; the record's shape is from Codex's source, not from a live run |
 | idle (decayed) | not observed | reachable from a decayed turn or an unrecognised event (`StateEngine`); no live observation and no test |
 
 ## Limits

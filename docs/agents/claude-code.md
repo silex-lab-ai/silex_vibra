@@ -20,12 +20,14 @@ questions you typed, on demand and only while its window is open — see
 - 🟠 **your turn** — can show, from `stop_reason: "end_turn"` (`.turnComplete`).
   A turn whose typed prompt opens with `Dispatch <id>:` (a fleet planner's
   dispatch) ends idle (`.settled`) instead.
-- 🔴 **needs approval** — can show, from a trailing `permission-mode` record
-  (`.permissionPrompt`), or from a live `waiting` status (`Session.enriched`).
+- 🔴 **needs approval** — can show, from a live `waiting` status
+  (`Session.enriched`). An approval prompt writes nothing to the transcript, and
+  a `permission-mode` record only says which mode is on.
 - 🟡 **stalled** — can show, from `.producing` that went quiet past the stall
   threshold (`StateEngine`).
 - ⚪️ **idle** — can show, from a `your turn` that decayed (older than the
-  attention decay) or an unrecognised last event.
+  attention decay), an unrecognised last event, or a live `idle` status on a
+  turn the transcript leaves open, such as one you stopped mid-tool.
 
 ## Verified vs. unverified
 
@@ -33,9 +35,9 @@ questions you typed, on demand and only while its window is open — see
 |---|---|---|
 | working | fixture-tested | `ClaudeDesktopTests.liveStatusOverridesTheTranscriptGuess` (`busy` → working) |
 | your turn | fixture-tested | `MalformedInputTests.tornFinalLineIsIgnoredButValidRecordsSurvive` (`end_turn` → `.turnComplete`) |
-| needs approval | fixture-tested | `ClaudeCodeAdapterTests.lastEventIsPermissionPrompt` (`permission-mode` → `.permissionPrompt`); `ClaudeDesktopTests.liveStatusOverridesTheTranscriptGuess` (`waiting` → blocked) |
+| needs approval | fixture-tested | `ClaudeDesktopTests.liveStatusOverridesTheTranscriptGuess` (`waiting` → blocked) |
 | stalled | fixture-tested | `LivePipelineTests.classificationUsesThePassedStallThreshold` (`SettingsAndPipelineTests.swift`) (`.producing` quiet → stalled) |
-| idle | not observed | reachable from a decayed turn or an unrecognised event (`StateEngine`); no live observation and no test |
+| idle | fixture-tested | `ClaudeDesktopTests.aLiveIdleStatusEndsATurnTheTranscriptLeavesOpen` (`idle` → idle). A decayed turn or an unrecognised event (`StateEngine`) has no live observation and no test |
 
 ## Limits
 

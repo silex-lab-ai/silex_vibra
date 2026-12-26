@@ -158,7 +158,9 @@ public struct Session: Identifiable, Codable, Sendable, Equatable {
     /// - A Claude UI session gets its sidebar title and its desktop id.
     /// - A running Claude session's own status overrides the transcript
     ///   inference: `waiting` is blocked on the user (a permission prompt
-    ///   leaves no trace in the transcript), `busy` is working.
+    ///   leaves no trace in the transcript), `busy` is working. `idle` ends a
+    ///   turn the transcript leaves open: one you stopped mid-tool records no
+    ///   ending, and would read working, then stalled.
     public static func enriched(
         _ sessions: [Session],
         desktop: [String: DesktopSessionInfo],
@@ -175,6 +177,10 @@ public struct Session: Identifiable, Codable, Sendable, Equatable {
             switch live[s.id]?.status {
             case "waiting": s.state = .blocked
             case "busy": s.state = .working
+            case "idle" where s.state == .working || s.state == .stalled:
+                s.state = .idle
+                s.lastEvent = .settled
+                s.apiRetry = nil
             default: break
             }
             return s
