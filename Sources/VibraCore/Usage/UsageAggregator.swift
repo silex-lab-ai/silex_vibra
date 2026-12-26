@@ -19,7 +19,7 @@ public struct UsageAggregator {
         let perMillion = 1_000_000.0
         return Double(usage.input) / perMillion * rate.input
             + Double(usage.output) / perMillion * rate.output
-            + Double(usage.cacheCreation) / perMillion * rate.cacheCreation
+            + Double(usage.cacheCreation) / perMillion * rate.cacheWrite(for: usage)
             + Double(usage.cacheRead) / perMillion * rate.cacheRead
     }
 

@@ -65,7 +65,9 @@ public struct PerfAnalyzer: Sendable {
     private struct Rewrite {
         let cause: Suggestion.RewriteCause
         let missed: Int
-        let rate: ModelRate?
+        /// Dollars per million for writing the tokens again instead of reading
+        /// them. Nil when the model has no rate.
+        let premium: Double?
     }
 
     private static func analyze(
@@ -192,7 +194,8 @@ public struct PerfAnalyzer: Sendable {
                 } else {
                     cause = .other
                 }
-                rewrites.append(Rewrite(cause: cause, missed: missed, rate: CostTable.rate(for: turn.model)))
+                let premium = CostTable.rate(for: turn.model).map { $0.cacheWrite(for: turn.usage) - $0.cacheRead }
+                rewrites.append(Rewrite(cause: cause, missed: missed, premium: premium))
             }
         }
         if !rewrites.isEmpty {
@@ -213,8 +216,7 @@ public struct PerfAnalyzer: Sendable {
             var exposure: Double?
             if priced {
                 exposure = rewrites.reduce(0.0) { sum, rewrite in
-                    guard let rate = rewrite.rate else { return sum }
-                    return sum + Double(rewrite.missed) * (rate.cacheCreation - rate.cacheRead) / 1_000_000
+                    sum + Double(rewrite.missed) * (rewrite.premium ?? 0) / 1_000_000
                 }
             }
             suggestions.append(make(
@@ -300,7 +302,7 @@ public struct PerfAnalyzer: Sendable {
             max(0, min(high, total) - max(low, floor))
         }
         let dollars = Double(overlap(0, read)) * rate.cacheRead
-            + Double(overlap(read, read + write)) * rate.cacheCreation
+            + Double(overlap(read, read + write)) * rate.cacheWrite(for: sample.usage)
             + Double(overlap(read + write, total)) * rate.input
         return dollars / 1_000_000
     }

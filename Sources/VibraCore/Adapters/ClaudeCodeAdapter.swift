@@ -324,13 +324,16 @@ struct ClaudeUsageSampler: UsageSampler {
               let u = message["usage"] as? [String: Any]
         else { return [] }
 
+        let cacheCreation = jsonInt(u["cache_creation_input_tokens"])
+        let oneHour = jsonInt((u["cache_creation"] as? [String: Any])?["ephemeral_1h_input_tokens"])
         let sample = UsageSample(
             timestamp: timestamp,
             model: message["model"] as? String,
             usage: TokenUsage(
                 input: jsonInt(u["input_tokens"]),
                 output: jsonInt(u["output_tokens"]),
-                cacheCreation: jsonInt(u["cache_creation_input_tokens"]),
+                cacheCreation: cacheCreation,
+                cacheCreation1h: min(oneHour, cacheCreation),
                 cacheRead: jsonInt(u["cache_read_input_tokens"])
             ),
             toolNames: detail ? Self.toolNames(in: message) : [],

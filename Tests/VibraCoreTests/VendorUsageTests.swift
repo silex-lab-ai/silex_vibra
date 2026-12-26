@@ -151,7 +151,7 @@ struct VendorUsageTests {
     @Test func anthropicLocalSumsEverythingBilled() {
         let usage = TokenUsage(input: 1000, output: 100, cacheCreation: 300, cacheRead: 200)
         let sample = UsageSample(timestamp: instant("2025-08-01T12:00:00Z"), model: "m", usage: usage)
-        let days = VendorUsage.localDays(from: [sample], provider: .anthropic)
+        let days = VendorUsage.localDays(from: [sample])
         #expect(days.map(\.tokens) == [1600])
         #expect(days.map(\.tokens) != [1100])  // input + output alone
     }
@@ -217,7 +217,7 @@ struct VendorUsageTests {
         let stamp = Date(timeIntervalSince1970: 1_754_006_400)
         let huge = TokenUsage(input: Int.max, output: Int.max, cacheCreation: 0, cacheRead: 0)
         let samples = [UsageSample(timestamp: stamp, model: "m", usage: huge), UsageSample(timestamp: stamp, model: "m", usage: huge)]
-        #expect(VendorUsage.localDays(from: samples, provider: .openai).map(\.tokens) == [Int.max])
+        #expect(VendorUsage.localDays(from: samples).map(\.tokens) == [Int.max])
 
         let day = try #require(UTCDay(iso: "2025-08-01"))
         let local = [LocalDay(day: day, tokens: Int.max), LocalDay(day: day, tokens: Int.max)]
@@ -253,12 +253,14 @@ struct VendorUsageTests {
         #expect(file.days.map(\.tokens) == [1100])
     }
 
-    @Test func openAILocalNeverUsesTotal() {
-        let usage = TokenUsage(input: 1000, output: 100, cacheCreation: 300, cacheRead: 200)
-        let sample = UsageSample(timestamp: instant("2025-08-01T12:00:00Z"), model: "m", usage: usage)
-        let days = VendorUsage.localDays(from: [sample], provider: .openai)
-        #expect(days.map(\.tokens) == [1100])  // input + output; cached is inside input
-        #expect(days.map(\.tokens) != [1600])  // TokenUsage.total
+    @Test func codexLocalDayMatchesOpenAIsInputPlusOutput() {
+        // OpenAI's page counts input (cached and cache-write included) plus
+        // output. A Codex record of 1000 input and 100 output is 1100 tokens.
+        var sampler = CodexUsageSampler()
+        let samples = sampler.add([
+            #"{"timestamp":"2025-08-01T12:00:00Z","type":"token_usage_record","payload":{"model":"gpt-6.2-sol","usage":{"input_tokens":1000,"cached_input_tokens":200,"cache_write_input_tokens":300,"output_tokens":100}}}"#,
+        ])
+        #expect(VendorUsage.localDays(from: samples).map(\.tokens) == [1100])
     }
 
     // MARK: - Local days
@@ -268,7 +270,7 @@ struct VendorUsageTests {
             UsageSample(timestamp: nil, model: nil, usage: TokenUsage(input: 999)),
             UsageSample(timestamp: instant("2025-08-01T00:00:00Z"), model: nil, usage: TokenUsage(input: 10)),
         ]
-        #expect(VendorUsage.localDays(from: samples, provider: .openai).map(\.tokens) == [10])
+        #expect(VendorUsage.localDays(from: samples).map(\.tokens) == [10])
     }
 
     @Test func samplesBucketByTheirOwnUTCDay() {
@@ -276,7 +278,7 @@ struct VendorUsageTests {
             UsageSample(timestamp: instant("2025-08-01T23:59:59Z"), model: nil, usage: TokenUsage(input: 100)),
             UsageSample(timestamp: instant("2025-08-02T00:00:00Z"), model: nil, usage: TokenUsage(input: 200)),
         ]
-        let days = VendorUsage.localDays(from: samples, provider: .openai)
+        let days = VendorUsage.localDays(from: samples)
         #expect(days == [
             LocalDay(day: day("2025-08-01"), tokens: 100),
             LocalDay(day: day("2025-08-02"), tokens: 200),
@@ -287,8 +289,8 @@ struct VendorUsageTests {
         let first = UsageSample(timestamp: instant("2025-08-01T01:00:00Z"), model: nil, usage: TokenUsage(input: 100))
         let second = UsageSample(timestamp: instant("2025-08-02T01:00:00Z"), model: nil, usage: TokenUsage(input: 200))
         let third = UsageSample(timestamp: instant("2025-08-01T02:00:00Z"), model: nil, usage: TokenUsage(input: 50))
-        let inOrder = VendorUsage.localDays(from: [first, third, second], provider: .openai)
-        let shuffled = VendorUsage.localDays(from: [second, first, third], provider: .openai)
+        let inOrder = VendorUsage.localDays(from: [first, third, second])
+        let shuffled = VendorUsage.localDays(from: [second, first, third])
         #expect(inOrder == shuffled)
         #expect(inOrder.map(\.tokens) == [150, 200])
     }

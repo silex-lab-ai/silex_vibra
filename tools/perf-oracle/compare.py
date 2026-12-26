@@ -17,7 +17,7 @@ got = claude["usage"] if claude else {}
 for k, v in oracle["claudeTotal"].items():
     if got.get(k) != v:
         bad += 1; print(f"TOTAL MISMATCH {k}: vibra={got.get(k)} oracle={v}")
-print("claude total tokens: vibra", sum(got.values()) if got else None, "oracle", sum(oracle["claudeTotal"].values()))
+print("claude total tokens: vibra", sum(got[k] for k in oracle["claudeTotal"]) if got else None, "oracle", sum(oracle["claudeTotal"].values()))
 
 if total_only:
     print("RESULT", "MATCH" if bad == 0 else f"{bad} MISMATCHES")

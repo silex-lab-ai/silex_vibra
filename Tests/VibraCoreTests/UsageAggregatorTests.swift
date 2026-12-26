@@ -34,18 +34,18 @@ struct UsageAggregatorTests {
         let sessions = [
             session(model: "claude-opus-5", input: 1_000_000, output: 2_000_000, cacheCreation: 0, cacheRead: 1_000_000),
         ]
-        // 15.00 + 150.00 + 1.50 = 166.50
+        // 5.00 + 50.00 + 0.50 = 55.50
         let total = UsageAggregator().totalCost(for: sessions)
-        #expect(abs(total - 166.50) < 0.0001)
+        #expect(abs(total - 55.50) < 0.0001)
     }
 
     @Test func cacheAwareCost() {
         let sessions = [
             session(model: "claude-sonnet-5", input: 1_000_000, output: 0, cacheCreation: 1_000_000, cacheRead: 1_000_000),
         ]
-        // 3.00 input + 3.75 cache write + 0.30 cache read = 7.05
+        // 2.00 input + 2.50 cache write + 0.20 cache read = 4.70
         let total = UsageAggregator().totalCost(for: sessions)
-        #expect(abs(total - 7.05) < 0.0001)
+        #expect(abs(total - 4.70) < 0.0001)
     }
 
     @Test func unknownModelIsNeverGuessed() {

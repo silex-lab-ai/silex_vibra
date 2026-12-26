@@ -9,7 +9,7 @@ import perf_oracle as o
 
 NOW = datetime(2026, 11, 3, 21, 0, tzinfo=timezone.utc)
 T0 = NOW - timedelta(days=1)
-SONNET = "claude-sonnet-5-5"
+SONNET = "claude-sonnet-4-6"
 failures = []
 
 
@@ -82,11 +82,11 @@ d1 = find(r, "contextCarry")
 check("D1 exposure = 60 x 50k x 0.30 / 1e6", d1 is not None and abs(d1["exposureUSD"] - 0.9) < 1e-9, str(d1 and d1["exposureUSD"]))
 check("D1 is a lead at 0.9 of 4.5", d1 is not None and d1["isLead"] and abs(d1["sessionValueUSD"] - 4.5) < 1e-9)
 
-_, r = run([rec(i, cr=250_000) for i in range(59)] + [rec(59, cr=250_000, model="claude-fable-5-1")])
+_, r = run([rec(i, cr=250_000) for i in range(59)] + [rec(59, cr=250_000, model="claude-unlisted-9")])
 d1 = find(r, "contextCarry")
 check("one unpriced in-window turn: nil figures, no lead", d1 is not None and d1["exposureUSD"] is None and not d1["isLead"] and not r["priced"])
 
-_, r = run([dict(rec(0, cr=250_000, model="claude-fable-5-1"), timestamp=(NOW - timedelta(days=9)).isoformat())] + [rec(i, cr=250_000) for i in range(1, 61)])
+_, r = run([dict(rec(0, cr=250_000, model="claude-unlisted-9"), timestamp=(NOW - timedelta(days=9)).isoformat())] + [rec(i, cr=250_000) for i in range(1, 61)])
 d1 = find(r, "contextCarry")
 check("an unpriced turn outside the window keeps the session priced", r is not None and r["priced"] and d1 and d1["exposureUSD"] is not None)
 
@@ -122,7 +122,7 @@ d1 = find(r, "contextCarry")
 want = 60 * (10_000 * 3.75 + 40_000 * 3.0) / 1e6
 check("D1 prices above-floor tokens by band (write and input above a 150k read prefix)", d1 is not None and abs(d1["exposureUSD"] - want) < 1e-9, str(d1 and (d1["exposureUSD"], want)))
 
-recs = ([rec(i, cr=200_000) for i in range(4)] + [rec(4, cc=200_000, model="claude-fable-5-1")] + [rec(5, cr=200_000, model="claude-fable-5-1")]
+recs = ([rec(i, cr=200_000) for i in range(4)] + [rec(4, cc=200_000, model="claude-unlisted-9")] + [rec(5, cr=200_000, model="claude-unlisted-9")]
         + [rec(6, cc=200_000, at=T0 + timedelta(hours=3))] + [rec(i, cr=200_000, at=T0 + timedelta(hours=3, minutes=i)) for i in range(7, 12)])
 _, r = run(recs)
 d2 = find(r, "cacheRewrite")

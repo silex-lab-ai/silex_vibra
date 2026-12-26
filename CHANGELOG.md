@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- **Fix: cost estimates use each model's own published rate.** Rates were
+  matched by family, so every Opus was priced at $15/$75 per million tokens and
+  current ones were overestimated about three to four times. Rates now match the
+  exact model name, were verified on 2026-12-25, and cover Fable and the GPT-6
+  models. A model that is not listed shows `n/a`, including `deepseek-chat`,
+  `deepseek-reasoner` and bare `gpt-5.6`, which had a rate before.
+- **Fix: Codex tokens were counted twice.** Codex's input count includes cached
+  tokens, and Vibra added the cached tokens again. Codex totals and costs are
+  now lower and match Codex's own total. In `--query`, `tokens.input` for Codex
+  no longer includes the cached tokens.
+- **Fix: the Usage Report prices Codex usage by the model that produced it**,
+  not by the model or provider named when the session began.
+- **Claude's 1-hour cache writes are priced at their own rate.** `--report
+  --json` gains `cacheCreation1h`, the part of `cacheCreation` they make up.
+
 ## 0.6.1
 
 - **First published signed DMG.** 0.6.0 was built and notarized but never

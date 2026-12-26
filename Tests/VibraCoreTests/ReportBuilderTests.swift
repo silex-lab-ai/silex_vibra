@@ -278,10 +278,10 @@ struct ReportJSONTests {
         #expect(agents.count == 1)
         let claude = try #require(agents.first)
         #expect(claude["agent"] as? String == "claudeCode")
-        #expect(claude["usage"] as? [String: Int] == ["input": 30, "output": 19, "cacheCreation": 0, "cacheRead": 300])
+        #expect(claude["usage"] as? [String: Int] == ["input": 30, "output": 19, "cacheCreation": 0, "cacheCreation1h": 0, "cacheRead": 300])
         #expect(claude["unpricedTokens"] as? Int == 0)
-        // claude-opus-5: $15 input, $75 output, $1.50 cache read, per million.
-        let value = (30.0 * 15.0 + 19.0 * 75.0 + 300.0 * 1.50) / 1e6
+        // claude-opus-5: $5 input, $25 output, $0.50 cache read, per million.
+        let value = (30.0 * 5.0 + 19.0 * 25.0 + 300.0 * 0.50) / 1e6
         #expect(abs((claude["estimatedValue"] as? Double ?? -1) - value) < 1e-12)
     }
 

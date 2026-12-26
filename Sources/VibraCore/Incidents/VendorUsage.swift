@@ -263,21 +263,15 @@ public enum VendorUsage {
 
     // MARK: - Local days
 
-    /// Buckets samples by their own UTC day and sums them with the provider's
-    /// own formula. Undated samples are skipped, never guessed onto a day.
-    public static func localDays(from samples: [UsageSample], provider: VendorProvider) -> [LocalDay] {
+    /// Buckets samples by their own UTC day and sums every token class, which
+    /// is what both vendors' pages count. Undated samples are skipped, never
+    /// guessed onto a day.
+    public static func localDays(from samples: [UsageSample]) -> [LocalDay] {
         var totals: [UTCDay: Int] = [:]
         for sample in samples {
             guard let timestamp = sample.timestamp else { continue }
             let usage = sample.usage
-            let parts = switch provider {
-            case .anthropic:
-                // `input`, not `TokenUsage.total`, is the uncached input.
-                [usage.input, usage.cacheRead, usage.cacheCreation, usage.output]
-            case .openai:
-                // OpenAI's `input` already includes the cached share.
-                [usage.input, usage.output]
-            }
+            let parts = [usage.input, usage.cacheRead, usage.cacheCreation, usage.output]
             let day = UTCDay(date: timestamp)
             totals[day] = parts.reduce(totals[day] ?? 0, saturating)
         }
