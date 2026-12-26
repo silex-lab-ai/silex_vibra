@@ -156,7 +156,13 @@ if CommandLine.arguments.contains("--bench") {
         t0 = Date()
         _ = await ingest.refresh()
         let warmSeconds = Date().timeIntervalSince(t0)
-        let warmBytes = await ingest.lastRefreshBytesRead
+        let weekly = CodexWeeklyLimitReader()
+        t0 = Date()
+        _ = await weekly.latest(now: t0)
+        let weeklySeconds = Date().timeIntervalSince(t0)
+        let weeklyBytes = await weekly.lastBytesRead
+        _ = await weekly.latest(now: Date())
+        let warmBytes = await ingest.lastRefreshBytesRead + weekly.lastBytesRead
 
         t0 = Date()
         for _ in 0..<10 { _ = await ingest.refresh() }
@@ -164,6 +170,7 @@ if CommandLine.arguments.contains("--bench") {
 
         print(String(format: "cold refresh : %6.2fs  %10d bytes  %d sessions",
                      coldSeconds, coldBytes, cold.count))
+        print(String(format: "weekly limit : %6.2fs  %10d bytes", weeklySeconds, weeklyBytes))
         print(String(format: "warm refresh : %6.2fs  %10d bytes", warmSeconds, warmBytes))
         print(String(format: "10x warm     : %6.2fs  (%.1f ms each)",
                      tenWarm, tenWarm * 100))
@@ -424,6 +431,7 @@ if CommandLine.arguments.contains("--query") {
         let output = QueryOutput(
             sessions: store.sessions,
             settings: store.settings,
+            codexWeeklyLimit: store.snapshot.codexWeeklyLimit,
             now: Date(),
             attentionOnly: CommandLine.arguments.contains("--attention"),
             agent: agentFilter.flatMap(AgentKind.init(rawValue:))

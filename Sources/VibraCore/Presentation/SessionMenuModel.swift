@@ -25,6 +25,7 @@ public struct SessionMenuModel: Sendable, Equatable {
     public let detailRows: [MenuRow]
     public let emptyMessage: String?
     public let notices: [String]
+    public let weeklyLimitLine: String?
 
     public static func build(_ snapshot: StatusSnapshot, now: Date) -> SessionMenuModel {
         let titles = disambiguatedLabels(for: snapshot.sessions)
@@ -63,7 +64,8 @@ public struct SessionMenuModel: Sendable, Equatable {
             sections: sections,
             detailRows: sections.flatMap(\.rows),
             emptyMessage: emptyMessage(for: snapshot),
-            notices: notices(for: snapshot, now: now)
+            notices: notices(for: snapshot, now: now),
+            weeklyLimitLine: snapshot.codexWeeklyLimit.flatMap { weeklyLimitText($0, now: now) }
         )
     }
 
@@ -259,6 +261,14 @@ func contextText(_ context: ContextUse) -> String {
     func short(_ tokens: Int) -> String { tokens < 1000 ? "\(tokens)" : "\(tokens / 1000)k" }
     guard let window = context.window, window > 0 else { return "\(short(context.tokens)) tokens" }
     return "\(short(context.tokens)) of \(short(window)) tokens (\(context.tokens * 100 / window)%)"
+}
+
+/// Nil once the week has reset: the snapshot can be older than the open menu.
+func weeklyLimitText(_ limit: CodexWeeklyLimit, now: Date) -> String? {
+    guard limit.resetsAt > now else { return nil }
+    return "Codex weekly limit: \(Int(limit.usedPercent))% used · resets in "
+        + "\(formatDuration(limit.resetsAt.timeIntervalSince(now))) · as of "
+        + "\(formatDuration(now.timeIntervalSince(limit.observedAt))) ago"
 }
 
 func tooltipText(_ session: Session) -> String {

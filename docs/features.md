@@ -316,7 +316,8 @@ Each session has `agent`, `id`, `project`, `cwd`, `gitBranch`, `state`,
 `needsAttention`, `lastEvent`, `lastActivity`, `startedAt`, `model` (the one in
 use now), `tokens`, `context` (Claude Code and Codex, else `null`),
 `estimatedCostUSD` (`null` when a model it used has no published rate) and
-`unattended`, plus the settings in force. It never contains message text, so no
+`unattended`. Beside the sessions are the settings in force and
+`codexWeeklyLimit` (below). It never contains message text, so no
 titles either. [docs/skills/vibra-query/SKILL.md](skills/vibra-query/SKILL.md)
 tells a coding agent how to use it.
 
@@ -400,6 +401,16 @@ wanting you replaces its own entry rather than stacking new ones.
 That matters because the alternative is what Vibra used to do: banners
 accumulated in Notification Center for the whole login session, all of them
 about prompts that had long since been answered.
+
+## Codex weekly limit
+
+On a ChatGPT plan, the menu shows a line such as `Codex weekly limit: 42% used ·
+resets in 3d · as of 5m ago`. Codex writes this figure to its session files after
+each response, and Vibra shows the newest one. It covers the whole account, so
+Codex use on another machine appears only after the next response on this Mac.
+The line goes away when the week resets, until Codex records a new figure. There
+is no line when Codex has only used an API key or another provider since then,
+and none for Claude Code, which writes no such figure to its session files.
 
 ## What the cost figures mean
 

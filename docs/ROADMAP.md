@@ -250,8 +250,13 @@ only real differentiator against the paid competitor; a token-bearing egress
 path, even off by default, is a permanently different security posture.
 
 **Label it honestly.** Figures are "estimated API-equivalent value", never
-presented as a subscription quota. A real subscription read, if ever wanted,
-ships as a separate clearly-labelled tool.
+presented as a subscription quota.
+
+**Codex's weekly limit is shown** (changed 2026-12-25 by the owner; this
+section used to send any real subscription read to a separate tool). Codex
+writes the figure to its own local files, so there is still no network call and
+no credential read. It has its own labelled line and is never mixed with the
+cost figures. Claude Code writes no such figure, so it has none.
 
 ## P1.4 — Performance suggestions — **DONE** 2026-11-03 (MVP)
 

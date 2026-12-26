@@ -23,6 +23,9 @@
 - **See when Claude Code is retrying a failed API request.** The session window
   and the menu tooltip show the attempt. Such a session now counts as working,
   and as stalled if it goes quiet, where it could read "your turn" before.
+- **See how much of the Codex weekly limit is used.** The menu shows the
+  percentage, when it resets and how old the reading is, and `--query` gains
+  `codexWeeklyLimit`. It comes from Codex's own local files, with no network call.
 - **Claude's 1-hour cache writes are priced at their own rate.** `--report
   --json` gains `cacheCreation1h`, the part of `cacheCreation` they make up.
 

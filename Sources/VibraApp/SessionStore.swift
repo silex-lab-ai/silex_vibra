@@ -18,6 +18,7 @@ final class SessionStore {
     /// diagnostic running beside the app never overwrites the app's record.
     private var handled: HandledTurns
     private let ingest: SessionIngest
+    private let weeklyLimitReader = CodexWeeklyLimitReader()
     private let settingsStore: any SettingsStore
 
     /// Fixed values that win over the per-refresh settings load. Only the
@@ -46,7 +47,7 @@ final class SessionStore {
 
     /// Called whenever the snapshot changes, with the previous sessions so
     /// callers can detect transitions (e.g. into `awaitingInput`). A change of
-    /// source health alone calls this with `previous` equal to the sessions.
+    /// source health or the weekly limit alone calls this with `previous` equal to the sessions.
     var onChange: (([Session], StatusSnapshot) -> Void)?
 
     /// Sessions untouched for longer than the activity window (a setting,
@@ -151,7 +152,8 @@ final class SessionStore {
             desktopIndex: desktopIndex
         )
         handled.prune(keeping: fresh)
-        publish(handled.applied(to: fresh), health: health)
+        let limit = await weeklyLimitReader.latest(now: Date())
+        publish(handled.applied(to: fresh), health: health, weeklyLimit: limit)
     }
 
     /// You went back to this session, so its "your turn" is dealt with until
@@ -159,12 +161,17 @@ final class SessionStore {
     func markHandled(_ session: Session) {
         handled.markHandled(session, now: Date())
         handled.save(to: settingsStore)
-        publish(handled.applied(to: snapshot.sessions), health: snapshot.health)
+        publish(
+            handled.applied(to: snapshot.sessions), health: snapshot.health,
+            weeklyLimit: snapshot.codexWeeklyLimit)
     }
 
-    private func publish(_ sessions: [Session], health: [AgentKind: SourceHealth]) {
+    private func publish(
+        _ sessions: [Session], health: [AgentKind: SourceHealth], weeklyLimit: CodexWeeklyLimit?
+    ) {
         var next = snapshot
         next.health = health
+        next.codexWeeklyLimit = weeklyLimit
         if sessions != snapshot.sessions {
             next.sessions = sessions
             next.attention = attentionClock.advance(to: sessions, now: Date())
@@ -178,7 +185,7 @@ final class SessionStore {
     /// Bytes read from disk during the most recent refresh. Zero on a refresh
     /// where nothing changed — that is the property Phase 0 exists to deliver.
     func lastRefreshBytesRead() async -> Int {
-        await ingest.lastRefreshBytesRead
+        await ingest.lastRefreshBytesRead + weeklyLimitReader.lastBytesRead
     }
 
     var attentionCount: Int { sessions.filter { $0.state.needsAttention }.count }
