@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - **Fix: cost estimates use each model's own published rate.** Rates were
   matched by family, so every Opus was priced at $15/$75 per million tokens and
