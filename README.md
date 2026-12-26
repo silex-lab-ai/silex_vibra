@@ -84,11 +84,20 @@ agents.
 | 🧩 **Installs nothing into your agents** | No hooks, no plugins, no statusline, no wrapper binaries. |
 | 🤖 **Six agents** | Claude Code, Codex, Cursor, VS Code (Copilot Chat), OpenCode and Hermes. Not every agent can report every state; see [Supported agents](#supported-agents). |
 | 🩺 **Self-check** | `make probe` in the cloned repo prints sessions and states, never message content. |
-| ⚠️ **Build from source** | There is no downloadable app yet. Vibra is ad-hoc signed and not notarized, so notifications need one manual System Settings step. |
+| ⬇️ **Signed download** | A signed and notarized DMG is on the [latest release](https://github.com/silex-lab-ai/silex_vibra/releases/latest). Homebrew and source builds are ad-hoc signed, so their notifications need one manual System Settings step. |
 
 ## Quick start
 
 ### Install
+
+#### Download
+
+Get `Vibra-<version>.dmg` from the [latest release](https://github.com/silex-lab-ai/silex_vibra/releases/latest),
+open it and drag Vibra to Applications. It needs macOS 14 or later, runs on
+Apple Silicon and Intel, and needs no Swift or Command Line Tools. The app is
+signed with the Developer ID of SILEX AI, Inc. and notarized by Apple.
+
+To update, quit Vibra and replace the app with the one from the new DMG.
 
 #### Homebrew
 
@@ -155,8 +164,9 @@ brew uninstall silex-ai-lab/tap/vibra   # Homebrew
 make uninstall                          # manual build, from the repository
 ```
 
-Either one leaves saved data behind: your answers in the Review Agent Activity
-window and Vibra's settings. To remove those too:
+If you used the DMG, move `/Applications/Vibra.app` to the Trash. Each of these
+leaves saved data behind: your answers in the Review Agent Activity window and
+Vibra's settings. To remove those too:
 
 ```sh
 rm -rf ~/Library/Application\ Support/Vibra
@@ -165,14 +175,13 @@ defaults delete ai.silexlab.vibra
 
 ### First launch
 
-Vibra is ad-hoc signed rather than Developer ID signed. If macOS blocks it,
-review the app in **System Settings > Privacy & Security** before choosing
-**Open Anyway**. The Homebrew app is at `$(brew --prefix vibra)/Vibra.app`;
+The Homebrew and source builds are ad-hoc signed rather than Developer ID
+signed. If macOS blocks one, review the app in **System Settings > Privacy &
+Security** before choosing **Open Anyway**. The Homebrew app is at `$(brew --prefix vibra)/Vibra.app`;
 a manual installation is at `/Applications/Vibra.app`.
 
-
-Notifications need one manual step in System Settings, because the app is not
-notarized. See [Troubleshooting](docs/troubleshooting.md#troubleshooting).
+Notifications from those two builds need one manual step in System Settings,
+because they are not notarized. See [Troubleshooting](docs/troubleshooting.md#troubleshooting).
 
 ### Your first two minutes
 

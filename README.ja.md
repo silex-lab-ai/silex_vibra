@@ -85,11 +85,19 @@ Vibra は Mac のメニューバーに常駐する、小さな無料アプリで
 | 🧩 **エージェントに何もインストールしない** | フック、プラグイン、ステータスライン、ラッパーバイナリはありません。 |
 | 🤖 **6 つのエージェント** | Claude Code、Codex、Cursor、VS Code（Copilot Chat）、OpenCode、Hermes。すべてのエージェントがすべての状態を報告できるわけではありません。詳細は [対応エージェント](#対応エージェント)。 |
 | 🩺 **セルフチェック** | クローンしたリポジトリで `make probe` を実行すると、セッションと状態が表示されます。メッセージ内容は表示しません。 |
-| ⚠️ **ソースからビルド** | ダウンロードできるアプリはまだありません。Vibra は ad-hoc 署名で公証されていないため、通知には「システム設定」での手動操作が 1 回必要です。 |
+| ⬇️ **署名済みのダウンロード版** | 署名と公証を済ませた DMG を[最新リリース](https://github.com/silex-lab-ai/silex_vibra/releases/latest)で配布しています。Homebrew 版とソースからのビルドは ad-hoc 署名のため、通知には「システム設定」での手動操作が 1 回必要です。 |
 
 ## クイックスタート
 
 ### インストール
+
+#### ダウンロード
+
+[最新リリース](https://github.com/silex-lab-ai/silex_vibra/releases/latest)から `Vibra-<version>.dmg` をダウンロードして開き、Vibra を「アプリケーション」にドラッグしてください。
+macOS 14 以降が必要で、Apple Silicon と Intel に対応しています。Swift や Command Line Tools は不要です。
+アプリは SILEX AI, Inc. の Developer ID で署名され、Apple の公証を受けています。
+
+更新するときは Vibra を終了し、新しい DMG のアプリに置き換えてください。
 
 #### Homebrew
 
@@ -150,7 +158,8 @@ brew uninstall silex-ai-lab/tap/vibra   # Homebrew
 make uninstall                          # manual build, from the repository
 ```
 
-どちらでも、保存されたデータは残ります。Review Agent Activity ウィンドウの
+DMG を使った場合は、`/Applications/Vibra.app` をゴミ箱に移動してください。
+どの方法でも、保存されたデータは残ります。Review Agent Activity ウィンドウの
 あなたの回答と、Vibra の設定です。それらも削除するには：
 
 ```sh
@@ -160,12 +169,11 @@ defaults delete ai.silexlab.vibra
 
 ### 初回起動
 
-Vibra は Developer ID 署名ではなく ad-hoc 署名です。macOS が起動をブロックした場合は、
+Homebrew 版とソースからのビルドは、Developer ID 署名ではなく ad-hoc 署名です。macOS が起動をブロックした場合は、
 **システム設定 > プライバシーとセキュリティ** でアプリを確認してから **このまま開く** を選択してください。
 Homebrew 版は `$(brew --prefix vibra)/Vibra.app`、手動インストール版は `/Applications/Vibra.app` にあります。
 
-
-アプリが公証されていないため、通知には「システム設定」での手動操作が 1 回必要です。
+この 2 つは公証されていないため、通知には「システム設定」での手動操作が 1 回必要です。
 詳しくは [トラブルシューティング](docs/troubleshooting.md#troubleshooting) を参照してください。
 
 ### 最初の 2 分

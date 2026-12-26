@@ -81,11 +81,19 @@ Vibra 是一个住在 Mac 菜单栏里的免费小应用。它替你盯着所有
 | 🧩 **不向你的 Agent 安装任何东西** | 没有 hook、没有插件、没有 statusline、没有包装二进制文件。 |
 | 🤖 **六个 Agent** | Claude Code、Codex、Cursor、VS Code（Copilot Chat）、OpenCode 和 Hermes。并非每个 Agent 都能上报每一种状态；见 [支持的 Agent](#支持的-agent)。 |
 | 🩺 **自检** | 在克隆下来的仓库里运行 `make probe`，会打印会话和状态，绝不打印消息内容。 |
-| ⚠️ **从源码构建** | 目前还没有可下载的应用。Vibra 采用 ad-hoc 签名，未做公证，因此通知需要在“系统设置”里手动操作一步。 |
+| ⬇️ **已签名的下载版** | [最新发布版](https://github.com/silex-lab-ai/silex_vibra/releases/latest)提供已签名并公证的 DMG。Homebrew 版和源码构建版采用 ad-hoc 签名，因此它们的通知需要在“系统设置”里手动操作一步。 |
 
 ## 快速开始
 
 ### 安装
+
+#### 直接下载
+
+从[最新发布版](https://github.com/silex-lab-ai/silex_vibra/releases/latest)下载 `Vibra-<version>.dmg`，打开后把 Vibra 拖到“应用程序”。
+需要 macOS 14 或更高版本，支持 Apple Silicon 和 Intel，不需要 Swift 或 Command Line Tools。
+应用使用 SILEX AI, Inc. 的 Developer ID 签名，并经过 Apple 公证。
+
+更新时先退出 Vibra，再用新 DMG 里的应用替换旧的。
 
 #### Homebrew
 
@@ -144,7 +152,8 @@ brew uninstall silex-ai-lab/tap/vibra   # Homebrew
 make uninstall                          # manual build, from the repository
 ```
 
-两种方式都会留下已保存的数据：你在 Review Agent Activity 窗口里的回答，以及
+如果用的是 DMG，把 `/Applications/Vibra.app` 移到废纸篓。
+这几种方式都会留下已保存的数据：你在 Review Agent Activity 窗口里的回答，以及
 Vibra 的设置。要连这些也一起删除：
 
 ```sh
@@ -154,12 +163,11 @@ defaults delete ai.silexlab.vibra
 
 ### 首次启动
 
-Vibra 采用 ad-hoc 签名，而不是 Developer ID 签名。如果 macOS 阻止打开，
+Homebrew 版和源码构建版采用 ad-hoc 签名，而不是 Developer ID 签名。如果 macOS 阻止打开，
 请先在 **系统设置 > 隐私与安全性** 中检查应用，再决定是否选择 **仍要打开**。
 Homebrew 版本位于 `$(brew --prefix vibra)/Vibra.app`，手动安装的版本位于 `/Applications/Vibra.app`。
 
-
-因为应用没有做公证，通知需要在“系统设置”里手动操作一步。见
+因为这两种版本没有做公证，通知需要在“系统设置”里手动操作一步。见
 [疑难解答](docs/troubleshooting.md#troubleshooting)。
 
 ### 你的最初两分钟

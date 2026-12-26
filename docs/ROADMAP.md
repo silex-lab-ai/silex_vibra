@@ -427,6 +427,10 @@ change.** Confirmed empirically: an ad-hoc signed bundle gets
 `authorization granted: false` with "Notifications are not allowed for this
 application". No code change substitutes for a signature.
 
+### Status 2026-12-08: DONE, v0.6.1 is the first signed and notarized release
+
+The rest of this section is the record from before the certificate existed.
+
 ### Status 2026-11-13: pipeline built, awaiting certificate
 
 The repository side is built (plan
@@ -460,7 +464,7 @@ matches the bundle's.
 **Why the "depends on P3.1" rule does not apply.** That rule was written for a
 cask, which distributes a prebuilt bundle. An unsigned prebuilt bundle is hostile
 to users. A source formula distributes no binary, so the rule's reason does not
-hold. A prebuilt, signed and notarized cask still depends on P3.1.
+hold. A prebuilt, signed and notarized cask is possible since v0.6.1 and not built.
 
 ---
 
