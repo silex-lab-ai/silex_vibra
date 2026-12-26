@@ -59,10 +59,18 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# macOS can still hold an image for a moment after writing it, and attaching
+# then fails with "Resource temporarily unavailable". So try a few times.
 attach_dmg() {
-  hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$1" >/dev/null ||
-    die "could not mount $1 read-only"
-  mounted=1
+  local try
+  for try in 1 2 3 4 5; do
+    if hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$1" >/dev/null; then
+      mounted=1
+      return
+    fi
+    [ "$try" -eq 5 ] || sleep "$((try * 2))"
+  done
+  die "could not mount $1 read-only after $try tries"
 }
 
 check_mounted_app() {
