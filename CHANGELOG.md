@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **See new Copilot chats in VS Code.** VS Code now runs new chats in its Copilot
+  harness, which keeps them in a different place, so Vibra did not show them.
+  They appear under VS Code with working, needs approval, your turn and idle.
+  This needs VS Code 1.142 or later, and is not tested live yet.
 - **OpenCode 2 sessions show up, with "your turn" and "stalled".** OpenCode 2
   moved its sessions to a new table, and Vibra kept reading the old one. It now
   reads the new one, which records when a run starts and how it ends. OpenCode 2

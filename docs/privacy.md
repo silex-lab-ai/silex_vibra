@@ -28,6 +28,11 @@ Vibra reads local files and sends nothing anywhere. Specifically:
   model, token counts and reply state) and discards every message and response
   body as it parses. A canary test plants a sentinel in the prompt, the response
   and the input box and asserts it appears nowhere in the returned sessions.
+- VS Code's newer Copilot chats keep an event log under `~/.copilot/session-state`,
+  also with the whole conversation. The adapter keeps the folder, branch, model,
+  times and open request ids, and drops message text, commands and tool output as
+  they parse. It reads chat titles from `agent-host.db`, opened read-only with one
+  hard-coded `SELECT` on one table. A canary test covers the log.
 - Hermes keeps secrets in `~/.hermes/.env` and `auth.json`. The Hermes adapter
   knows one path, `state.db`, opens it read-only, and reads an allowlist of
   columns. The status path never selects message text; the one statement that

@@ -3,7 +3,12 @@ import Foundation
 /// Reads GitHub Copilot Chat sessions (Ask, Edit and Agent mode) from Visual
 /// Studio Code and VS Code Insiders.
 ///
-/// VS Code keeps one file per chat session, as an append-only mutation log:
+/// VS Code runs a chat in one of two places. New chats run in its agent host,
+/// which keeps an event log per chat under `~/.copilot/session-state`; see
+/// `VSCodeAgentHostCheckpoint`. The rest of this comment is about the older
+/// Local chats.
+///
+/// VS Code keeps one file per Local chat, as an append-only mutation log:
 /// - `<User>/workspaceStorage/<id>/chatSessions/<session>.jsonl` for a chat in
 ///   a window with a folder or workspace open, and
 /// - `<User>/globalStorage/emptyWindowChatSessions/<session>.jsonl` for a chat
@@ -28,10 +33,18 @@ public struct VSCodeAdapter: AgentAdapter {
     public let kind: AgentKind = .vsCode
 
     private let userDirectories: [URL]
+    private let copilotSessions: URL
+    private let catalog: VSCodeChatCatalog
 
     /// `userDirectories` are VS Code `User` directories - one per edition.
-    public init(userDirectories: [URL] = VibraPaths.vsCodeUserDirectories) {
+    /// `copilotSessions` holds one directory per agent host chat.
+    public init(
+        userDirectories: [URL] = VibraPaths.vsCodeUserDirectories,
+        copilotSessions: URL = VibraPaths.copilotSessionState
+    ) {
         self.userDirectories = userDirectories
+        self.copilotSessions = copilotSessions
+        self.catalog = VSCodeChatCatalog(userDirectories: userDirectories)
     }
 
     public var isAvailable: Bool {
@@ -44,7 +57,7 @@ public struct VSCodeAdapter: AgentAdapter {
     // MARK: - Incremental ingest
 
     public func sources() throws -> [SourceDescriptor] {
-        try chatSessionFiles().compactMap { SourceDescriptor.describing($0) }
+        try (chatSessionFiles() + agentHostLogs()).compactMap { SourceDescriptor.describing($0) }
     }
 
     public func update(
@@ -54,6 +67,13 @@ public struct VSCodeAdapter: AgentAdapter {
     ) throws -> ParsedState {
         guard case .records(let lines, let reset) = input else {
             return ParsedState(sessions: try discoverSessions(), checkpoint: nil)
+        }
+        if Self.isAgentHostLog(source.url) {
+            var checkpoint = VSCodeAgentHostCheckpoint()
+            if !reset, let carried = previous?.checkpoint as? VSCodeAgentHostCheckpoint { checkpoint = carried }
+            for line in lines { checkpoint.fold(line) }
+            let session = try agentHostSession(checkpoint, log: source.url, modified: source.modified)
+            return ParsedState(sessions: session.map { [$0] } ?? [], checkpoint: checkpoint)
         }
         var checkpoint: VSCodeChatCheckpoint
         if !reset, let carried = previous?.checkpoint as? VSCodeChatCheckpoint {
@@ -92,7 +112,50 @@ public struct VSCodeAdapter: AgentAdapter {
             )
             if let session { sessions.append(session) }
         }
+        for log in try agentHostLogs() {
+            guard let modified = SourceDescriptor.describing(log)?.modified else { continue }
+            var checkpoint = VSCodeAgentHostCheckpoint()
+            foldLineBatches(of: log) { for line in $0 { checkpoint.fold(line) } }
+            let session = try agentHostSession(checkpoint, log: log, modified: modified)
+            if let session { sessions.append(session) }
+        }
         return sessions.sorted { $0.lastActivity > $1.lastActivity }
+    }
+
+    // MARK: - Agent host
+
+    /// One event log per agent host chat. The Copilot CLI keeps its own
+    /// sessions in the same place, so without a VS Code that has agent host
+    /// chats there is nothing here to read.
+    private func agentHostLogs() throws -> [URL] {
+        guard catalog.exists else { return [] }
+        return try children(of: copilotSessions).map { $0.appendingPathComponent("events.jsonl") }
+    }
+
+    static func isAgentHostLog(_ url: URL) -> Bool {
+        url.lastPathComponent == "events.jsonl"
+    }
+
+    private func agentHostSession(
+        _ checkpoint: VSCodeAgentHostCheckpoint, log: URL, modified: Date
+    ) throws -> Session? {
+        let directory = log.deletingLastPathComponent()
+        // VS Code also lists chats started in the Copilot CLI. One that is
+        // running there is not a VS Code chat until VS Code picks it up.
+        if let client = Self.client(ofSessionDirectory: directory), client != "vscode-agent-host" { return nil }
+        let id = directory.lastPathComponent
+        guard let chat = try catalog.chat(logID: id) else { return nil }
+        return checkpoint.buildSession(id: id, chat: chat, fileModified: modified)
+    }
+
+    /// `client_name` from the `workspace.yaml` beside a log: the app that
+    /// created the session or resumed it last.
+    static func client(ofSessionDirectory directory: URL) -> String? {
+        let manifest = directory.appendingPathComponent("workspace.yaml")
+        guard let text = try? String(contentsOf: manifest, encoding: .utf8) else { return nil }
+        let key = "client_name:"
+        guard let line = text.split(whereSeparator: \.isNewline).first(where: { $0.hasPrefix(key) }) else { return nil }
+        return line.dropFirst(key.count).trimmingCharacters(in: CharacterSet(charactersIn: " \t\"'"))
     }
 
     // MARK: - Files
