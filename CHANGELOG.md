@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Fix: a turn you stopped no longer looks busy.** Claude Code and Codex
+  sessions stopped mid-turn read "working", then "stalled". They now go idle. A
+  Codex turn that Codex ended itself, on an error or a spent budget, reads "your
+  turn".
+- **Fix: a finished Claude Code session could read "needs approval"** because
+  its last record only named the permission mode. Only Claude Code's own live
+  status sets "needs approval" now.
+- **Fix: changing Codex's settings after a turn made the session look busy.**
 - **See new Copilot chats in VS Code.** VS Code now runs new chats in its Copilot
   harness, which keeps them in a different place, so Vibra did not show them.
   They appear under VS Code with working, needs approval, your turn and idle.

@@ -68,6 +68,21 @@ struct ClaudeDesktopTests {
         #expect(out.map(\.state) == [.blocked, .working, .awaitingInput])
     }
 
+    @Test func aLiveIdleStatusEndsATurnTheTranscriptLeavesOpen() {
+        var retrying = s("retrying", .working)
+        retrying.apiRetry = APIRetry(attempt: 2, limit: 10)
+        let sessions = [s("stopped", .working), s("quiet", .stalled), retrying, s("turn", .awaitingInput)]
+        let idle = ClaudeLiveStatus(status: "idle", waitingFor: nil)
+        let live = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, idle) })
+
+        let out = Session.enriched(sessions, desktop: [:], live: live)
+        #expect(out.map(\.state) == [.idle, .idle, .idle, .awaitingInput])
+        #expect(out.prefix(3).allSatisfy { $0.lastEvent == .settled && $0.apiRetry == nil })
+
+        // Without a live status the transcript is all there is.
+        #expect(Session.enriched(sessions, desktop: [:], live: [:]) == sessions)
+    }
+
     @Test func parkedClaudeUISessionStaysButFinishedScheduledRunGoes() {
         var parked = s("parked", .awaitingInput)
         parked.desktopSessionID = "local_1"
