@@ -215,7 +215,7 @@ public struct Session: Identifiable, Codable, Sendable, Equatable {
     public var editorBundleID: String? {
         switch agent {
         case .vsCode:
-            entrypoint == "vscode-insiders" ? "com.microsoft.VSCodeInsiders" : "com.microsoft.VSCode"
+            entrypoint?.hasPrefix("vscode-insiders") == true ? "com.microsoft.VSCodeInsiders" : "com.microsoft.VSCode"
         case .cursor:
             "com.todesktop.230313mzl4w4u92"
         default:
