@@ -119,25 +119,25 @@ layered on the menu bar, which is the real interface.
 
 ## Known limitations
 
-- **Notifications are refused by default.** Confirmed on macOS 26 and macOS
-  15.7.3: an ad-hoc signed bundle gets `authorization granted: false` with
+- **Homebrew and source builds have notifications refused by default.** Confirmed
+  on macOS 26 and macOS 15.7.3: an ad-hoc signed bundle gets `authorization granted: false` with
   `"Notifications are not allowed for this application"`. The app still
   registers its bundle id with Notification Center, so you can enable it by
-  hand — see below — and the Setup window shows the same status. The durable fix
-  is a Developer ID signature, not a code change. The menu bar shows everything
-  a notification would have said, so `Notifier` treats refusal as normal and
+  hand — see above — and the Setup window shows the same status. The durable fix
+  is a Developer ID signature, which the DMG on the releases page has. The menu
+  bar shows everything a notification would have said, so `Notifier` treats refusal as normal and
   never fails.
 - **Terminal jump-back needs Automation permission.** Clicking a session focuses
   the iTerm2 or Terminal tab it runs in, which means asking that app which tab
   owns the session's tty — an Apple Event, so macOS gates it behind
   **System Settings → Privacy & Security → Automation → Vibra**. The first
-  click prompts for it. Vibra is ad-hoc signed, so rebuilding changes its
-  identity and macOS may ask again.
+  click prompts for it. A source build is ad-hoc signed by default, so
+  rebuilding changes its identity and macOS may ask again.
 - **History covers Claude Code, Codex and Hermes only.** A Codex version that
   wrote prompts only as `event_msg` records would show no history; the current
   one writes them as `response_item` messages, which is what Vibra reads.
-- **Not signed or notarized**, so this is build-from-source only. There is no
-  release download and no Homebrew cask.
+- **No Homebrew cask.** The signed and notarized app is a DMG on the releases
+  page. The Homebrew formula builds from source and is ad-hoc signed.
 - **Per-agent limits** — which states each agent can and cannot show, and
   what has been observed live — are in the agent guides:
   [Claude Code](agents/claude-code.md), [Codex](agents/codex.md),
