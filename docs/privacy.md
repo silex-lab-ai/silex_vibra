@@ -14,8 +14,9 @@ Vibra reads local files and sends nothing anywhere. Specifically:
 - **No network egress at all.** No account, no telemetry, no update ping.
 - `opencode.db` also contains `access_token`, `refresh_token` and a `credential`
   table. The adapter opens the database **read-only** (`mode=ro`), emits a
-  single hard-coded `SELECT` against the `session` table with an explicit column
-  list, never `SELECT *`, and verifies the schema before querying.
+  single hard-coded `SELECT` against one session table (`session_v2`, or
+  `session` before OpenCode 2) with an explicit column list, never `SELECT *`,
+  and verifies the schema before querying.
 - A **canary test** builds a fixture database containing a sentinel token and
   asserts that string appears nowhere in the returned sessions, their JSON
   encoding, or any error description. `make test` fails if that test did not run.

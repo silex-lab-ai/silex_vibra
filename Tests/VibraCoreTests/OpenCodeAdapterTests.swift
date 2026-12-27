@@ -124,6 +124,78 @@ struct OpenCodeAdapterTests {
         #expect(byID["ses_quiet"]?.lastEvent == .unknown)
     }
 
+    /// The columns are OpenCode 2.6.7's, less the ones Vibra never reads.
+    private let v2Schema = """
+        CREATE TABLE session_v2 (id TEXT PRIMARY KEY, parent_id TEXT, directory TEXT NOT NULL, title TEXT, \
+        model TEXT, permission TEXT, tokens_input INTEGER NOT NULL DEFAULT 0, tokens_output INTEGER NOT NULL DEFAULT 0, \
+        tokens_cache_read INTEGER NOT NULL DEFAULT 0, tokens_cache_write INTEGER NOT NULL DEFAULT 0, \
+        time_created INTEGER NOT NULL, time_updated INTEGER NOT NULL, \
+        time_busy INTEGER, time_idle INTEGER, idle_outcome TEXT, time_archived INTEGER);
+        """
+
+    private func discover(_ statements: [String]) throws -> [String: Session] {
+        let dir = testScratchDirectory().appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let dbURL = dir.appendingPathComponent("opencode.db")
+        try makeDB(at: dbURL, statements: statements)
+        return Dictionary(uniqueKeysWithValues: try OpenCodeAdapter(dbURL: dbURL).discoverSessions().map { ($0.id, $0) })
+    }
+
+    private func v2Row(
+        _ id: String, busy: Int?, idle: Int?, outcome: String? = nil, parent: String? = nil, archived: Int? = nil
+    ) -> String {
+        func number(_ value: Int?) -> String { value.map { "\($0)" } ?? "NULL" }
+        func text(_ value: String?) -> String { value.map { "'\($0)'" } ?? "NULL" }
+        return """
+            INSERT INTO session_v2 (id, parent_id, directory, model, permission, tokens_input, time_created, \
+            time_updated, time_busy, time_idle, idle_outcome, time_archived) VALUES ('\(id)', \(text(parent)), \
+            '/fake/proj', '{"id":"deepseek-chat","providerID":"deepseek"}', '[{"action":"ask"}]', 7, 1000, 2000, \
+            \(number(busy)), \(number(idle)), \(text(outcome)), \(number(archived)));
+            """
+    }
+
+    @Test func openCode2RunsMapToEvents() throws {
+        let sessions = try discover([
+            v2Schema,
+            v2Row("running", busy: 5000, idle: 3000, outcome: "succeeded"),
+            v2Row("first_run", busy: 5000, idle: nil),
+            v2Row("done", busy: 5000, idle: 6000, outcome: "succeeded"),
+            v2Row("failed", busy: 5000, idle: 6000, outcome: "failed"),
+            v2Row("stopped", busy: 5000, idle: 6000, outcome: "interrupted"),
+            v2Row("subagent", busy: 5000, idle: 6000, outcome: "succeeded", parent: "done"),
+            v2Row("archived", busy: 5000, idle: 6000, outcome: "succeeded", archived: 7000),
+            v2Row("never_run", busy: nil, idle: nil),
+        ])
+        #expect(sessions.mapValues(\.lastEvent) == [
+            "running": .producing, "first_run": .producing,
+            "done": .turnComplete, "failed": .turnComplete,
+            "stopped": .settled, "subagent": .settled, "archived": .settled,
+            "never_run": .unknown,
+        ])
+        // The start and end of a run leave `time_updated` alone.
+        #expect(sessions["running"]?.lastActivity == Date(timeIntervalSince1970: 5))
+        #expect(sessions["done"]?.lastActivity == Date(timeIntervalSince1970: 6))
+        #expect(sessions["never_run"]?.lastActivity == Date(timeIntervalSince1970: 2))
+        #expect(sessions["done"]?.model == "deepseek-chat")
+        #expect(sessions["done"]?.usage.input == 7)
+    }
+
+    @Test func theTableOpenCode2LeftBehindIsNotRead() throws {
+        let old = """
+            INSERT INTO session VALUES ('ses_old','/fake/proj','t','{"id":"deepseek-chat"}',\
+            0,0,0,0,1789877120102,1789877509576,'ask');
+            """
+        let both = try discover([sessionSchema, old, v2Schema, v2Row("ses_new", busy: 5000, idle: 6000, outcome: "succeeded")])
+        #expect(Array(both.keys) == ["ses_new"])
+    }
+
+    @Test func anOpenCode2TableMissingAColumnIsASchemaError() {
+        #expect(throws: SourceSchemaError.self) {
+            try discover(["CREATE TABLE session_v2 (id TEXT PRIMARY KEY, directory TEXT);"])
+        }
+    }
+
     @Test func touchingWALChangesDescriptor() throws {
         let dir = testScratchDirectory().appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
