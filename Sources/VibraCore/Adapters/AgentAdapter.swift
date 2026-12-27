@@ -171,4 +171,9 @@ public enum VibraPaths {
             home.appendingPathComponent("Library/Application Support/\($0)/User")
         }
     }
+    /// Where VS Code's agent host keeps its chats' event logs, beside the
+    /// Copilot CLI's.
+    public static var copilotSessionState: URL {
+        home.appendingPathComponent(".copilot/session-state")
+    }
 }
