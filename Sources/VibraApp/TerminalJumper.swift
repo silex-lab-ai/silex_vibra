@@ -62,8 +62,8 @@ enum TerminalJumper {
             return session.editorBundleID.flatMap(activateApp(bundleID:)).map { .jumped(app: $0) } ?? .notLocatable
         }
         // Copilot chats live in a VS Code window. VS Code has no link to one
-        // chat either, but opening the chat's folder in it focuses the window
-        // that folder is open in, which is where the chat is.
+        // chat either, but opening a Local chat's folder in it focuses the
+        // window that folder is open in, which is where the chat is.
         if session.agent == .vsCode {
             return focusVSCode(session).map { .jumped(app: $0) } ?? .notLocatable
         }
@@ -175,6 +175,10 @@ enum TerminalJumper {
     /// Focuses the VS Code window showing the session's folder, or just brings
     /// VS Code forward for a chat in an empty window. Like `activateApp`, never
     /// launches VS Code: with it closed, the chat is not on screen anywhere.
+    ///
+    /// An agent host chat also just brings VS Code forward. Its folder can be a
+    /// worktree or a scratch folder that no window shows, and opening that
+    /// would make a new window.
     private static func focusVSCode(_ session: Session) -> String? {
         guard let bundleID = session.editorBundleID,
               let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first
@@ -184,7 +188,8 @@ enum TerminalJumper {
         // on its own it claimed a jump that had not happened.
         guard app.activate() else { return nil }
         var isDir: ObjCBool = false
-        if !session.cwd.isEmpty, let appURL = app.bundleURL,
+        if session.entrypoint?.hasSuffix("-agent-host") != true,
+           !session.cwd.isEmpty, let appURL = app.bundleURL,
            FileManager.default.fileExists(atPath: session.cwd, isDirectory: &isDir), isDir.boolValue {
             // Picks the window: VS Code focuses the one with this folder open.
             NSWorkspace.shared.open(
