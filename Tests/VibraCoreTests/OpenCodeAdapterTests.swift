@@ -181,6 +181,32 @@ struct OpenCodeAdapterTests {
         #expect(sessions["done"]?.usage.input == 7)
     }
 
+    @Test func aSideThreadsEndIsNotYourTurn() throws {
+        let side = "$opencode_experimental_side"
+        let sessions = try discover([
+            v2Schema,
+            "ALTER TABLE session_v2 ADD COLUMN fork_session_id TEXT;",
+            "ALTER TABLE session_v2 ADD COLUMN metadata TEXT;",
+            v2Row("main", busy: 5000, idle: 6000, outcome: "succeeded"),
+            v2Row("fork", busy: 5000, idle: 6000, outcome: "succeeded"),
+            v2Row("side", busy: 5000, idle: 6000, outcome: "succeeded"),
+            v2Row("side_running", busy: 5000, idle: 3000),
+            v2Row("unmarked", busy: 5000, idle: 6000, outcome: "succeeded"),
+            v2Row("not_json", busy: 5000, idle: 6000, outcome: "succeeded"),
+            "UPDATE session_v2 SET fork_session_id = 'main' WHERE id NOT IN ('main');",
+            "UPDATE session_v2 SET metadata = '{\"note\":\"CANARY\"}' WHERE id = 'fork';",
+            "UPDATE session_v2 SET metadata = '{\"note\":\"CANARY\",\"\(side)\":true}' WHERE id LIKE 'side%';",
+            "UPDATE session_v2 SET metadata = '{\"\(side)\":false}' WHERE id = 'unmarked';",
+            "UPDATE session_v2 SET metadata = 'CANARY' WHERE id = 'not_json';",
+        ])
+        #expect(sessions.mapValues(\.lastEvent) == [
+            "main": .turnComplete, "fork": .turnComplete,
+            "side": .settled, "side_running": .producing,
+            "unmarked": .turnComplete, "not_json": .turnComplete,
+        ])
+        #expect(!"\(sessions)".contains("CANARY"))
+    }
+
     @Test func theTableOpenCode2LeftBehindIsNotRead() throws {
         let old = """
             INSERT INTO session VALUES ('ses_old','/fake/proj','t','{"id":"deepseek-chat"}',\

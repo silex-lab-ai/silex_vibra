@@ -103,15 +103,29 @@ public struct OpenCodeAdapter: AgentAdapter {
     static let v1SelectSQL = sharedSelect +
         "permission FROM session ORDER BY time_updated DESC"
 
-    static let v2SelectSQL = sharedSelect +
-        "time_busy, time_idle, idle_outcome, parent_id, time_archived FROM session_v2 ORDER BY time_updated DESC"
+    static let v2SelectSQL = v2Select(sideThread: "0")
+
+    /// OpenCode 2 can keep a `/btw` question as a session of its own, a side
+    /// thread. It has no parent, and only this key in `metadata` marks it: an
+    /// ordinary fork has the same columns. `metadata` can hold other things,
+    /// so the query yields 1 or 0 and never its contents.
+    static let v2SideThreadSelectSQL = v2Select(
+        sideThread: "CASE WHEN json_valid(metadata) THEN " +
+            "json_type(metadata, '$.\"$opencode_experimental_side\"') IS 'true' ELSE 0 END"
+    )
+
+    private static func v2Select(sideThread: String) -> String {
+        sharedSelect +
+            "time_busy, time_idle, idle_outcome, parent_id, time_archived, " +
+            "\(sideThread) FROM session_v2 ORDER BY time_updated DESC"
+    }
 
     static let v1SchemaSQL = "PRAGMA table_info(session)"
     static let v2SchemaSQL = "PRAGMA table_info(session_v2)"
 
     /// Every SQL string this adapter can emit, surfaced for the security test.
     static var allSQL: [String] {
-        [v1SelectSQL, v2SelectSQL, v1SchemaSQL, v2SchemaSQL]
+        [v1SelectSQL, v2SelectSQL, v2SideThreadSelectSQL, v1SchemaSQL, v2SchemaSQL]
     }
 
     // MARK: - Discovery
@@ -137,7 +151,9 @@ public struct OpenCodeAdapter: AgentAdapter {
             throw SourceSchemaError()
         }
 
-        let select = isV2 ? Self.v2SelectSQL : Self.v1SelectSQL
+        // `metadata` is optional: without it there are no side threads to find.
+        let v2Select = seen.contains("metadata") ? Self.v2SideThreadSelectSQL : Self.v2SelectSQL
+        let select = isV2 ? v2Select : Self.v1SelectSQL
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(db, select, -1, &statement, nil) == SQLITE_OK,
               let statement else {
@@ -174,7 +190,7 @@ public struct OpenCodeAdapter: AgentAdapter {
                 lastEvent = Self.lastEvent(
                     isRunning: busyMS > idleMS,
                     outcome: columnText(statement, 12),
-                    isSubagent: columnText(statement, 13) != nil,
+                    isSideWork: columnText(statement, 13) != nil || columnInt(statement, 15) == 1,
                     isArchived: columnInt(statement, 14) > 0
                 )
             } else {
@@ -201,15 +217,15 @@ public struct OpenCodeAdapter: AgentAdapter {
     }
 
     /// OpenCode 2 writes nothing to this table when it asks for approval, so
-    /// that state reads as a running one. A subagent's end is not a question
-    /// for anyone, and neither is a run you stopped.
+    /// that state reads as a running one. The end of a subagent or a `/btw` side
+    /// thread is not a question for anyone, and neither is a run you stopped.
     private static func lastEvent(
-        isRunning: Bool, outcome: String?, isSubagent: Bool, isArchived: Bool
+        isRunning: Bool, outcome: String?, isSideWork: Bool, isArchived: Bool
     ) -> LastEventKind {
         if isArchived { return .settled }
         if isRunning { return .producing }
         switch outcome {
-        case "succeeded", "failed": return isSubagent ? .settled : .turnComplete
+        case "succeeded", "failed": return isSideWork ? .settled : .turnComplete
         case "interrupted": return .settled
         default: return .unknown
         }

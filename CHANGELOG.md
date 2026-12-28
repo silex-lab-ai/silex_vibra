@@ -18,6 +18,9 @@
   moved its sessions to a new table, and Vibra kept reading the old one. It now
   reads the new one, which records when a run starts and how it ends. OpenCode 2
   does not record an approval prompt there, so it has no "needs approval".
+- **A finished OpenCode side thread does not ask for your turn.** OpenCode is
+  adding an experimental flag that keeps each `/btw` question as a session of
+  its own. When one finishes it goes idle, as a subagent does.
 
 ## 0.7.0
 
