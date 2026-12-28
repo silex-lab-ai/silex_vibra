@@ -152,9 +152,9 @@ wants you, focuses the terminal a session runs in, and produces a rolling
 usage report.
 
 Homebrew distribution ships as a source formula (P3.3), and Sparkle was cut
-because an updater is network egress (P3.2). What remains on the roadmap is
-Developer ID signing (P3.1), blocked on a paid Apple Developer account, and the
-deferred OpenClaw adapter (P4.5). *(Earlier this line also
+because an updater is network egress (P3.2). Developer ID signing (P3.1) is done:
+0.6.1 is the first signed and notarized release. What remains on the roadmap is
+the deferred OpenClaw adapter (P4.5). *(Earlier this line also
 listed P2.2 as having no viable target; P2.2 has since been done — Cursor and
 VS Code Copilot Chat, see the table below.)*
 
@@ -176,9 +176,9 @@ VS Code Copilot Chat, see the table below.)*
 | 4 | P4.5 OpenClaw adapter | ⏸ Deferred — not installed here |
 | 4 | P4.6 Code checks in Session Details | ✅ Done 2026-11-08 |
 | 4 | P4.7 Review Agent Activity | ✅ Done 2026-11-09 |
-| 3 | P3.1 Developer ID signing | ⛔ Blocked on a user decision |
+| 3 | P3.1 Developer ID signing | ✅ Done 2026-12-08 — first in 0.6.1 |
 | 3 | P3.2 Sparkle auto-update | ⊘ Cut — an updater is network egress |
-| 3 | P3.3 Homebrew distribution | ✅ Done (source formula) — a signed cask still needs P3.1 |
+| 3 | P3.3 Homebrew distribution | ✅ Done (source formula) — a signed cask is possible since 0.6.1, not built |
 
 ## Measured
 

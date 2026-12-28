@@ -31,9 +31,9 @@ Current state: see [STATUS.md](STATUS.md).
 | 4 | P4.5 OpenClaw adapter | **Deferred** — not installed here; would be a guessed format |
 | 4 | P4.6 Code checks in Session Details | **Done** 2026-11-08, [plan](PLAN-2026-11-08-delivery-evidence.md) |
 | 4 | P4.7 Review Agent Activity | **Done** 2026-11-09, [plan](PLAN-2026-11-09-agent-incidents.md) |
-| 3 | P3.1 Developer ID signing | Pipeline built, awaiting certificate |
+| 3 | P3.1 Developer ID signing | **Done** 2026-12-08, first in 0.6.1 |
 | 3 | P3.2 Sparkle auto-update | **Cut** 2026-11-11 — an updater is network egress |
-| 3 | P3.3 Homebrew distribution | **Done (source formula)** — a signed cask still needs P3.1 |
+| 3 | P3.3 Homebrew distribution | **Done (source formula)** — a signed cask is possible since 0.6.1, not built |
 
 ---
 
