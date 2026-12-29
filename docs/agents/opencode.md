@@ -19,8 +19,9 @@ OpenCode 2 keeps its sessions in the `session_v2` table and leaves OpenCode 1's
   one ended (`time_busy` > `time_idle`, `.producing`). OpenCode 1: recent
   activity (`.unknown`; `StateEngine` treats recent `.unknown` as working).
 - 🟠 **your turn** — OpenCode 2 only, from an `idle_outcome` of `succeeded` or
-  `failed` (`.turnComplete`). A subagent's end (`parent_id` is set) is idle
-  (`.settled`) instead. OpenCode 1 records no end of turn.
+  `failed` (`.turnComplete`). The end of a subagent (`parent_id` is set) or of a
+  `/btw` side thread (marked in `metadata`) is idle (`.settled`) instead.
+  OpenCode 1 records no end of turn.
 - 🔴 **needs approval** — OpenCode 1 only, from a non-empty `permission` column
   (`.permissionPrompt`). OpenCode 2 writes nothing to its session table when it
   asks, so that session reads as working, then stalled.
@@ -32,7 +33,9 @@ OpenCode 2 keeps its sessions in the `session_v2` table and leaves OpenCode 1's
 ## Verified vs. unverified
 
 The OpenCode 2 columns and their meaning come from its source at version 2.6.7.
-None of its states has been observed live.
+The side thread marker comes from commit 7fafc0b, which is newer than 2.6.7, and
+is behind OpenCode's experimental `side_threads` flag. None of its states has
+been observed live.
 
 | State | Status | Evidence |
 |---|---|---|
@@ -40,7 +43,7 @@ None of its states has been observed live.
 | your turn | fixture-tested | `OpenCodeAdapterTests.openCode2RunsMapToEvents` |
 | needs approval | fixture-tested | `OpenCodeAdapterTests.permissionColumnMapsToLastEvent` (`permission` non-empty → `.permissionPrompt`); unverified live ([README@d40c4fb:547-549](https://github.com/silex-ai-lab/silex_vibra/blob/d40c4fb/README.md#L547-L549)) |
 | stalled | fixture-tested | `LivePipelineTests.classificationUsesThePassedStallThreshold` (`SettingsAndPipelineTests.swift`) (`.producing` quiet → stalled) |
-| idle | fixture-tested | `OpenCodeAdapterTests.openCode2RunsMapToEvents` (`interrupted`, archived); `StateEngine` maps quiet `.unknown` → idle |
+| idle | fixture-tested | `OpenCodeAdapterTests.openCode2RunsMapToEvents` (`interrupted`, archived), `OpenCodeAdapterTests.aSideThreadsEndIsNotYourTurn`; `StateEngine` maps quiet `.unknown` → idle |
 
 ## Limits
 
