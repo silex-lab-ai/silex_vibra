@@ -1,6 +1,6 @@
 # Vibra — current status
 
-**0.7.0** (in release). Corrects token counts and cost estimates for Claude
+**0.7.0** (2026-12-28). Corrects token counts and cost estimates for Claude
 Code and Codex, and shows the model in use, how full the context is, Claude
 Code API retries and the Codex weekly limit. Signed and notarized DMG, as
 0.6.1.
