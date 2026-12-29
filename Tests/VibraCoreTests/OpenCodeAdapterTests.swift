@@ -207,6 +207,53 @@ struct OpenCodeAdapterTests {
         #expect(!"\(sessions)".contains("CANARY"))
     }
 
+    /// The columns are OpenCode 2.7.0's, less the ones Vibra never reads.
+    private let partSchema = """
+        CREATE TABLE session_part (session_id TEXT NOT NULL, type TEXT NOT NULL, \
+        time_updated INTEGER NOT NULL, data TEXT NOT NULL);
+        """
+
+    private func toolPart(_ session: String, _ name: String, _ status: String, at time: Int = 5000) -> String {
+        """
+        INSERT INTO session_part VALUES ('\(session)', 'tool', \(time), '{"type":"tool","name":"\(name)",\
+        "state":{"status":"\(status)","input":{"questions":[{"question":"CANARY"}]}}}');
+        """
+    }
+
+    @Test func anOpenQuestionNeedsYou() throws {
+        let sessions = try discover([
+            v2Schema, partSchema,
+            v2Row("asking", busy: 5000, idle: 3000, outcome: "succeeded"),
+            toolPart("asking", "read", "completed"), toolPart("asking", "question", "running", at: 5500),
+            v2Row("first_run", busy: 5000, idle: nil), toolPart("first_run", "question", "running"),
+            v2Row("subagent", busy: 5000, idle: nil, parent: "asking"), toolPart("subagent", "question", "running"),
+            v2Row("answered", busy: 5000, idle: nil), toolPart("answered", "question", "completed"),
+            v2Row("dismissed", busy: 5000, idle: nil), toolPart("dismissed", "question", "error"),
+            v2Row("still_writing_it", busy: 5000, idle: nil), toolPart("still_writing_it", "question", "streaming"),
+            v2Row("other_tool", busy: 5000, idle: nil), toolPart("other_tool", "shell", "running"),
+            v2Row("left_behind", busy: 5000, idle: nil), toolPart("left_behind", "question", "running", at: 4000),
+            v2Row("done", busy: 5000, idle: 6000, outcome: "succeeded"), toolPart("done", "question", "running"),
+            v2Row("archived", busy: 5000, idle: nil, archived: 7000), toolPart("archived", "question", "running"),
+            v2Row("not_json", busy: 5000, idle: nil),
+            "INSERT INTO session_part VALUES ('not_json', 'tool', 5000, 'CANARY');",
+        ])
+        #expect(sessions.mapValues(\.lastEvent) == [
+            "asking": .permissionPrompt, "first_run": .permissionPrompt, "subagent": .permissionPrompt,
+            "answered": .producing, "dismissed": .producing, "still_writing_it": .producing,
+            "other_tool": .producing, "left_behind": .producing,
+            "done": .turnComplete, "archived": .settled, "not_json": .producing,
+        ])
+        #expect(!"\(sessions)".contains("CANARY"))
+    }
+
+    @Test func aPartTableMissingAColumnIsNotAnError() throws {
+        let sessions = try discover([
+            v2Schema, "CREATE TABLE session_part (session_id TEXT, type TEXT);",
+            v2Row("running", busy: 5000, idle: nil),
+        ])
+        #expect(sessions["running"]?.lastEvent == .producing)
+    }
+
     @Test func theTableOpenCode2LeftBehindIsNotRead() throws {
         let old = """
             INSERT INTO session VALUES ('ses_old','/fake/proj','t','{"id":"deepseek-chat"}',\

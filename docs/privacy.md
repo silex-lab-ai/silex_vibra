@@ -17,7 +17,9 @@ Vibra reads local files and sends nothing anywhere. Specifically:
   single hard-coded `SELECT` against one session table (`session_v2`, or
   `session` before OpenCode 2) with an explicit column list, never `SELECT *`,
   and verifies the schema before querying. From `session_v2`'s `metadata` it
-  gets only whether one key, OpenCode's side thread marker, is true.
+  gets only whether one key, OpenCode's side thread marker, is true. For a
+  running session it also asks `session_part`, which holds message text, whether
+  a `question` tool is waiting, and gets back only yes or no.
 - A **canary test** builds a fixture database containing a sentinel token and
   asserts that string appears nowhere in the returned sessions, their JSON
   encoding, or any error description. `make test` fails if that test did not run.
