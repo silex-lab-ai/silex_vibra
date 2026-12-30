@@ -281,6 +281,12 @@ struct CodexCheckpoint: AdapterCheckpoint {
     /// False when the latest turn was started by a Codex app automation or a
     /// fleet dispatch: its end is a delivered result, not a question.
     var lastTurnIsHumans = true
+    /// Calls to `questionTool` with no output yet: Codex waits for your answer.
+    private var openQuestions: Set<String> = []
+
+    /// The tool a turn stops on until you answer, by default in Plan mode.
+    /// `request_user_input_async` asks too, but the turn goes on.
+    private static let questionTool = "request_user_input"
 
     /// Events about the thread that Codex can write between turns.
     private static let threadEvents: Set<String> = [
@@ -305,6 +311,10 @@ struct CodexCheckpoint: AdapterCheckpoint {
                 abortedByCodex = payload["error"] is [String: Any]
                     || payload["reason"] as? String == "budget_limited"
             }
+            // A turn that ended, or a new one, leaves no question open.
+            if ["task_started", "task_complete", "turn_aborted"].contains(eventType) {
+                openQuestions = []
+            }
             if eventType == "task_started" {
                 lastTurnIsHumans = !codexTurnIsAutomation(payload)
             }
@@ -325,6 +335,19 @@ struct CodexCheckpoint: AdapterCheckpoint {
            let text = content.first?["text"] as? String,
            isFleetDispatch(text) {
             lastTurnIsHumans = false
+        }
+
+        if type == "response_item",
+           let payload = record["payload"] as? [String: Any],
+           let callID = payload["call_id"] as? String {
+            switch payload["type"] as? String {
+            case "function_call" where payload["name"] as? String == Self.questionTool:
+                openQuestions.insert(callID)
+            case "function_call_output":
+                openQuestions.remove(callID)
+            default:
+                break
+            }
         }
 
         if let raw = record["timestamp"] as? String, let ts = parseISODate(raw) {
@@ -379,6 +402,8 @@ struct CodexCheckpoint: AdapterCheckpoint {
         // turn".
         let lastEvent: LastEventKind
         switch lastEventKind {
+        case _ where !openQuestions.isEmpty:
+            lastEvent = .permissionPrompt
         case "task_complete":
             lastEvent = lastTurnIsHumans ? .turnComplete : .settled
         case "turn_aborted":

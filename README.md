@@ -202,7 +202,7 @@ states, never message content. It exits with code `2` if it finds none.
 | Agent guide | Covers | 🔵 | 🟠 | 🔴 | 🟡 | ⚪️ |
 |---|---|---|---|---|---|---|
 | <img src="docs/assets/agents/claudecode.svg" width="16" height="16" alt="Claude Code"> [Claude Code](docs/agents/claude-code.md) | CLI, Claude desktop app, VS Code / Cursor extension | ✓ | ✓ | ✓ | ✓ | ✓ |
-| <img src="docs/assets/agents/codex.svg" width="16" height="16" alt="Codex"> [Codex](docs/agents/codex.md) | CLI, `codex exec`, desktop app, IDE extension | live | live | — | ✓ | ✓ |
+| <img src="docs/assets/agents/codex.svg" width="16" height="16" alt="Codex"> [Codex](docs/agents/codex.md) | CLI, `codex exec`, desktop app, IDE extension | live | live | ✓ | ✓ | ✓ |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/cursor-for-dark.svg"><img src="docs/assets/agents/cursor-for-light.svg" width="16" height="16" alt="Cursor"></picture> [Cursor](docs/agents/cursor.md) | Agents window and editor chat | live | ✓ | ✓ | — | live |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/githubcopilot-for-dark.svg"><img src="docs/assets/agents/githubcopilot-for-light.svg" width="16" height="16" alt="GitHub Copilot"></picture> [VS Code](docs/agents/vscode.md) | GitHub Copilot Chat (Ask, Edit, Agent mode), also Insiders | live | live | live | ✓ | live |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/opencode-for-dark.svg"><img src="docs/assets/agents/opencode-for-light.svg" width="16" height="16" alt="OpenCode"></picture> [OpenCode](docs/agents/opencode.md) | incl. DeepSeek | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -210,7 +210,7 @@ states, never message content. It exits with code `2` if it finds none.
 
 **live**: seen in a recorded real session. **✓**: the code can show it, but no
 live record yet (the guide says if a fixture test covers it). **—**: never
-shown (for example, Codex and Hermes have no approval state).
+shown (for example, Cursor never reads "stalled").
 
 Clicking a row jumps to the terminal tab (iTerm2, Terminal, herdr, Orca) or hosting
 app for Claude Code and Codex, to the VS Code window, or brings Cursor forward.
