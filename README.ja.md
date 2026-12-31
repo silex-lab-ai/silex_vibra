@@ -199,11 +199,11 @@ Homebrew 版は `$(brew --prefix vibra)/Vibra.app`、手動インストール版
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/cursor-for-dark.svg"><img src="docs/assets/agents/cursor-for-light.svg" width="16" height="16" alt="Cursor"></picture> [Cursor](docs/agents/cursor.md) | Agents ウィンドウとエディターのチャット | live | ✓ | ✓ | — | live |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/githubcopilot-for-dark.svg"><img src="docs/assets/agents/githubcopilot-for-light.svg" width="16" height="16" alt="GitHub Copilot"></picture> [VS Code](docs/agents/vscode.md) | GitHub Copilot Chat（Ask、Edit、Agent モード）、Insiders にも対応 | live | live | live | ✓ | live |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/opencode-for-dark.svg"><img src="docs/assets/agents/opencode-for-light.svg" width="16" height="16" alt="OpenCode"></picture> [OpenCode](docs/agents/opencode.md) | DeepSeek を含む | ✓ | ✓ | ✓ | ✓ | ✓ |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/hermesagent-for-dark.svg"><img src="docs/assets/agents/hermesagent-for-light.svg" width="16" height="16" alt="Hermes Agent"></picture> [Hermes](docs/agents/hermes.md) | CLI とチャットゲートウェイ | ✓ | ✓ | — | ✓ | ✓ |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/hermesagent-for-dark.svg"><img src="docs/assets/agents/hermesagent-for-light.svg" width="16" height="16" alt="Hermes Agent"></picture> [Hermes](docs/agents/hermes.md) | CLI とチャットゲートウェイ | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 **live**：記録された実際のセッションで確認済み。**✓**：コード上は表示できるが、ライブ記録はまだない
 （フィクスチャテストでカバーしているかはガイドに記載）。**—**：表示されない
-（例：Codex と Hermes には承認状態がない）。
+（例：Cursor は「停滞」を表示しない）。
 
 行をクリックすると、Claude Code と Codex ではターミナルタブ（iTerm2、Terminal、herdr、Orca）または
 ホストアプリに、VS Code ではそのウィンドウに移動し、Cursor は前面に表示されます。

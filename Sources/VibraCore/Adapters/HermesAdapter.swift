@@ -11,6 +11,8 @@ import SQLite3
 /// - The status path (`statusSQL`) never selects `messages.content`. The one
 ///   statement that does (`historySQL`) runs only when the user opens the
 ///   History window.
+/// - `messages.tool_calls` holds tool arguments, a question's words included.
+///   `openQuestionSQL` reads it inside SQLite and returns only 1 or 0.
 /// - `~/.hermes` also holds `.env` and `auth.json`, which contain secrets.
 ///   Nothing here ever opens them: this adapter knows one path, `state.db`.
 /// - Raw rows are never logged or printed; errors are generic.
@@ -57,6 +59,10 @@ public struct HermesAdapter: AgentAdapter {
     /// `messages` columns the status path reads. `content` is not one of them.
     static let messageStatusColumns = ["id", "session_id", "role", "finish_reason", "timestamp", "active"]
 
+    /// `messages` columns that tell whether a question is open. A store that
+    /// lacks one keeps its sessions and shows no open questions.
+    static let questionColumns = ["tool_calls", "tool_call_id"]
+
     static let sessionsSQL =
         "SELECT id, source, model, started_at, ended_at, cwd, git_branch, title, " +
         "input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, " +
@@ -70,6 +76,26 @@ public struct HermesAdapter: AgentAdapter {
         "AND active = 1 AND role IN ('user','assistant','tool') " +
         "ORDER BY timestamp DESC, id DESC LIMIT 1"
 
+    /// 1 when one session waits on Hermes's `clarify` question, else 0.
+    ///
+    /// Hermes saves the assistant message before it runs that message's tool
+    /// calls, and saves one `tool` row for each call that ends, a question
+    /// that timed out or was cancelled included. Questions run alone and in
+    /// order, so the session waits on one exactly when the first call without
+    /// a `tool` row is `clarify`. A later user or assistant message closes it.
+    static let openQuestionSQL = """
+        SELECT CASE WHEN json_valid(m.tool_calls) THEN COALESCE(( \
+        SELECT CASE WHEN c.type = 'object' \
+        THEN json_extract(c.value, '$.function.name') = 'clarify' ELSE 0 END \
+        FROM json_each(m.tool_calls) c WHERE NOT EXISTS ( \
+        SELECT 1 FROM messages t WHERE t.session_id = m.session_id AND t.id > m.id \
+        AND t.role = 'tool' AND t.active = 1 AND t.tool_call_id = \
+        CASE WHEN c.type = 'object' THEN json_extract(c.value, '$.id') END) \
+        ORDER BY c.key LIMIT 1), 0) ELSE 0 END \
+        FROM messages m WHERE m.session_id = ? AND m.active = 1 \
+        AND m.role IN ('user','assistant') ORDER BY m.timestamp DESC, m.id DESC LIMIT 1
+        """
+
     /// The only statement that selects message text. History window only.
     static let historySQL =
         "SELECT m.session_id, m.timestamp, m.content, s.cwd FROM messages m " +
@@ -80,7 +106,7 @@ public struct HermesAdapter: AgentAdapter {
     static let schemaSQL = ["PRAGMA table_info(sessions)", "PRAGMA table_info(messages)"]
 
     /// Everything the status path may prepare.
-    static var statusSQL: [String] { schemaSQL + [sessionsSQL, lastMessageSQL] }
+    static var statusSQL: [String] { schemaSQL + [sessionsSQL, lastMessageSQL, openQuestionSQL] }
     /// Everything the history path may prepare.
     static var historyOnlySQL: [String] { schemaSQL + [historySQL] }
 
@@ -128,20 +154,27 @@ public struct HermesAdapter: AgentAdapter {
         }
 
         // An ended session is settled and needs no message read. Each open
-        // one gets its latest active message.
+        // one gets its latest active message, and one that stopped between a
+        // tool call and the next reply is checked for an open question.
+        let canSeeQuestions = messageColumnsSeen.isSuperset(of: Self.questionColumns)
         for index in sessions.indices where sessions[index].lastEvent != .settled {
+            var role: String?
             try query(db, Self.lastMessageSQL, bind: sessions[index].id) { row in
-                let role = text(row, 0)
+                role = text(row, 0)
                 let finish = text(row, 1)
                 sessions[index].lastActivity = Date(timeIntervalSince1970: sqlite3_column_double(row, 2))
                 sessions[index].lastEvent = Self.lastEvent(role: role, finishReason: finish)
+            }
+            guard canSeeQuestions, sessions[index].lastEvent == .producing, role != "user" else { continue }
+            try query(db, Self.openQuestionSQL, bind: sessions[index].id) { row in
+                if int(row, 0) == 1 { sessions[index].lastEvent = .permissionPrompt }
             }
         }
         return sessions.sorted { $0.lastActivity > $1.lastActivity }
     }
 
-    /// What the latest message says about the turn. Hermes records no
-    /// approval state we can see, so this never yields `.permissionPrompt`.
+    /// What the latest message says about the turn. It cannot tell a tool
+    /// that runs from a question that waits; `openQuestionSQL` does.
     static func lastEvent(role: String?, finishReason: String?) -> LastEventKind {
         switch (role, finishReason) {
         case ("assistant", "stop"), ("assistant", "length"): .turnComplete
