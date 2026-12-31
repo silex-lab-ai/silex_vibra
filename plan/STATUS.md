@@ -3,15 +3,15 @@
 Resume point for [OSS-GROWTH-PLAN.md](OSS-GROWTH-PLAN.md). Update this file at
 the end of every session.
 
-**Last updated:** 2026-12-08 · **Baseline commit:** `be3d87d` (`main`, after
-PR #27, release 0.6.1) · **Repo stats:** 4 stars, no topics, no homepage
-(checked 2026-12-03 with `gh repo view`).
+**Last updated:** 2026-12-31 · **Baseline commit:** `9c570d7` (`main`, after
+PR #42; the latest release is 0.7.0) · **Repo stats:** 4 stars, no topics, no
+homepage (checked 2026-12-31 with the GitHub API).
 
 ## Items
 
 | # | Item | State | Notes |
 |---|---|---|---|
-| 1 | Signing and distribution | **Done** 2026-12-08, v0.6.1 published | Certificate `Developer ID Application: SILEX AI, Inc. (7A8G2U4R2V)`, Organization enrollment. 8 secrets in the `release` environment. v0.6.1 run 48027033945 notarized, stapled and drafted the DMG; published 2026-12-08 as Latest. v0.6.0 stays an unpublished draft (superseded). Unblocks #10 listing and launch. |
+| 1 | Signing and distribution | **Done** 2026-12-08, v0.6.1 published | Certificate `Developer ID Application: SILEX AI, Inc. (7A8G2U4R2V)`, Organization enrollment. 8 secrets in the `release` environment. v0.6.1 run 48027033945 notarized, stapled and drafted the DMG; published 2026-12-08 as Latest. v0.6.0 stays an unpublished draft (superseded). v0.7.0 is signed and notarized the same way, published 2026-12-28. Unblocks #10 listing and launch. |
 | 2 | First-screen demo | Not started — owner | Needs a real screen recording with live sessions. |
 | 3 | Outcome headline | **Done** 2026-09-28, on `main` since `34a90ff` | |
 | 4 | Slim README | **Done** 2026-09-28, on `main` since `34a90ff` | 149 lines then; 302 after the 2026-10-01 restyle; moved to `docs/features.md`, `troubleshooting.md`, `development.md`, `privacy.md`, `CHANGELOG.md`. |
@@ -130,3 +130,12 @@ such as time blocked on approvals alone.
   while iTerm2 itself did not answer Apple Events). After publish, the public
   DMG download matched its `.sha256` and was byte-identical to the verified
   draft, and `/releases/latest` points at v0.6.1.
+- 2026-12-28. v0.7.0 published as Latest: token, cost and model fixes, plus the
+  model in use and context use. Tag on `1c326ef`, release run 52017587525. The
+  public DMG matches its `.sha256`. The Homebrew tap builds 0.7.0
+  (homebrew-tap PR 5).
+- 2026-12-26 to 2026-12-31. PRs #34 to #36 and #38 to #42 merged to `main`
+  after the tag, so they are not in any release yet; `CHANGELOG.md` lists what
+  changed under "Unreleased". Their agent-state fixes pass CI on both chips but
+  have not been watched on live sessions. `LAUNCH-KIT.md` now describes 0.7.0;
+  its two open boxes need a Mac, so they are the owner's.
