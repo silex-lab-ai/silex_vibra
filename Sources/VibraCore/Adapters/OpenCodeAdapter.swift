@@ -8,7 +8,8 @@ import SQLite3
 ///   file URI), so Vibra is structurally incapable of corrupting the live DB.
 /// - Only a hardcoded allowlist of columns on one session table is read:
 ///   OpenCode 2's `session_v2`, else OpenCode 1's `session`. `SELECT *` is
-///   never used.
+///   never used. `session_part`, which holds message text, only answers
+///   whether a question is open; none of its values leave the query.
 /// - The `account`, `credential`, `account_state`, and `control_account`
 ///   tables (which hold tokens) are never referenced.
 /// - Raw rows are never logged, printed, or surfaced; errors are generic.
@@ -78,8 +79,9 @@ public struct OpenCodeAdapter: AgentAdapter {
 
     // MARK: - Allowlist
 
-    /// The only tables this adapter may read. One query reads one of them.
-    static let allowedTables = ["session_v2", "session"]
+    /// The only tables this adapter may read. One query reads one session
+    /// table; the `session_v2` one may also check `session_part`.
+    static let allowedTables = ["session_v2", "session", "session_part"]
 
     /// The columns read from either table.
     static let sessionColumns = [
@@ -103,29 +105,51 @@ public struct OpenCodeAdapter: AgentAdapter {
     static let v1SelectSQL = sharedSelect +
         "permission FROM session ORDER BY time_updated DESC"
 
-    static let v2SelectSQL = v2Select(sideThread: "0")
-
     /// OpenCode 2 can keep a `/btw` question as a session of its own, a side
     /// thread. It has no parent, and only this key in `metadata` marks it: an
     /// ordinary fork has the same columns. `metadata` can hold other things,
     /// so the query yields 1 or 0 and never its contents.
-    static let v2SideThreadSelectSQL = v2Select(
-        sideThread: "CASE WHEN json_valid(metadata) THEN " +
-            "json_type(metadata, '$.\"$opencode_experimental_side\"') IS 'true' ELSE 0 END"
-    )
+    private static let isSideThreadSQL: String =
+        "CASE WHEN json_valid(metadata) THEN " +
+        "json_type(metadata, '$.\"$opencode_experimental_side\"') IS 'true' ELSE 0 END"
 
-    private static func v2Select(sideThread: String) -> String {
+    /// The columns of `session_part` that `hasOpenQuestionSQL` uses.
+    static let partColumns = ["session_id", "type", "time_updated", "data"]
+
+    /// OpenCode 2's `question` tool stays `running` until you answer. `data`
+    /// holds the question itself, so the query compares two of its fields and
+    /// yields 1 or 0. Only a running session is checked, and only parts written
+    /// since its run began: an older one was left behind, not waiting.
+    private static let hasOpenQuestionSQL: String =
+        "CASE WHEN time_busy > COALESCE(time_idle, 0) THEN EXISTS (" +
+        "SELECT 1 FROM session_part AS part WHERE part.session_id = session_v2.id " +
+        "AND part.type = 'tool' AND part.time_updated >= session_v2.time_busy " +
+        "AND CASE WHEN json_valid(part.data) THEN json_extract(part.data, '$.name') = 'question' " +
+        "AND json_extract(part.data, '$.state.status') = 'running' ELSE 0 END) ELSE 0 END"
+
+    /// `metadata` and `session_part` are optional: a database without one
+    /// reads as having no side threads, or no open questions.
+    static func v2SelectSQL(hasMetadata: Bool, hasParts: Bool) -> String {
         sharedSelect +
             "time_busy, time_idle, idle_outcome, parent_id, time_archived, " +
-            "\(sideThread) FROM session_v2 ORDER BY time_updated DESC"
+            "\(hasMetadata ? isSideThreadSQL : "0"), \(hasParts ? hasOpenQuestionSQL : "0") " +
+            "FROM session_v2 ORDER BY time_updated DESC"
     }
 
     static let v1SchemaSQL = "PRAGMA table_info(session)"
     static let v2SchemaSQL = "PRAGMA table_info(session_v2)"
+    static let partSchemaSQL = "PRAGMA table_info(session_part)"
 
     /// Every SQL string this adapter can emit, surfaced for the security test.
     static var allSQL: [String] {
-        [v1SelectSQL, v2SelectSQL, v2SideThreadSelectSQL, v1SchemaSQL, v2SchemaSQL]
+        [
+            v1SelectSQL,
+            v2SelectSQL(hasMetadata: false, hasParts: false),
+            v2SelectSQL(hasMetadata: true, hasParts: false),
+            v2SelectSQL(hasMetadata: false, hasParts: true),
+            v2SelectSQL(hasMetadata: true, hasParts: true),
+            v1SchemaSQL, v2SchemaSQL, partSchemaSQL,
+        ]
     }
 
     // MARK: - Discovery
@@ -151,9 +175,16 @@ public struct OpenCodeAdapter: AgentAdapter {
             throw SourceSchemaError()
         }
 
-        // `metadata` is optional: without it there are no side threads to find.
-        let v2Select = seen.contains("metadata") ? Self.v2SideThreadSelectSQL : Self.v2SelectSQL
-        let select = isV2 ? v2Select : Self.v1SelectSQL
+        let select: String
+        if isV2 {
+            let parts = try columns(db, Self.partSchemaSQL)
+            select = Self.v2SelectSQL(
+                hasMetadata: seen.contains("metadata"),
+                hasParts: parts.isSuperset(of: Self.partColumns)
+            )
+        } else {
+            select = Self.v1SelectSQL
+        }
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(db, select, -1, &statement, nil) == SQLITE_OK,
               let statement else {
@@ -191,7 +222,8 @@ public struct OpenCodeAdapter: AgentAdapter {
                     isRunning: busyMS > idleMS,
                     outcome: columnText(statement, 12),
                     isSideWork: columnText(statement, 13) != nil || columnInt(statement, 15) == 1,
-                    isArchived: columnInt(statement, 14) > 0
+                    isArchived: columnInt(statement, 14) > 0,
+                    isAsking: columnInt(statement, 16) == 1
                 )
             } else {
                 // OpenCode 1's only sitting-on-approval signal is a non-empty
@@ -216,14 +248,15 @@ public struct OpenCodeAdapter: AgentAdapter {
         return sessions
     }
 
-    /// OpenCode 2 writes nothing to this table when it asks for approval, so
-    /// that state reads as a running one. The end of a subagent or a `/btw` side
-    /// thread is not a question for anyone, and neither is a run you stopped.
+    /// OpenCode 2 stores a question it asks you, but not a permission prompt,
+    /// so a session waiting for permission reads as a running one. The end of a
+    /// subagent or a `/btw` side thread is not a question for anyone, and
+    /// neither is a run you stopped.
     private static func lastEvent(
-        isRunning: Bool, outcome: String?, isSideWork: Bool, isArchived: Bool
+        isRunning: Bool, outcome: String?, isSideWork: Bool, isArchived: Bool, isAsking: Bool
     ) -> LastEventKind {
         if isArchived { return .settled }
-        if isRunning { return .producing }
+        if isRunning { return isAsking ? .permissionPrompt : .producing }
         switch outcome {
         case "succeeded", "failed": return isSideWork ? .settled : .turnComplete
         case "interrupted": return .settled

@@ -16,8 +16,9 @@
   This needs VS Code 1.142 or later, and is not tested live yet.
 - **OpenCode 2 sessions show up, with "your turn" and "stalled".** OpenCode 2
   moved its sessions to a new table, and Vibra kept reading the old one. It now
-  reads the new one, which records when a run starts and how it ends. OpenCode 2
-  does not record an approval prompt there, so it has no "needs approval".
+  reads the new one, which records when a run starts and how it ends. A session
+  whose agent asks you a question reads "needs approval". OpenCode 2 does not
+  record a permission prompt, so that one still reads "working", then "stalled".
 - **A finished OpenCode side thread does not ask for your turn.** OpenCode is
   adding an experimental flag that keeps each `/btw` question as a session of
   its own. When one finishes it goes idle, as a subagent does.
