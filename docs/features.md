@@ -287,8 +287,9 @@ the window is open, and dropped when you close it. Nothing is saved. Excluded:
 anything the agent injected rather than you typed (tool results, slash-command
 and shell output, background-task notifications, subagent prompts) and
 unattended runs (`claude -p`, scheduled tasks, `codex exec`, Hermes
-subagents). OpenCode, Cursor and VS Code are not covered: their prompt text
-lives in stores Vibra deliberately does not read beyond session metadata.
+subagents, kanban cards, cron jobs, one-shot and tool runs). OpenCode, Cursor
+and VS Code are not covered: their prompt text lives in stores Vibra
+deliberately does not read beyond session metadata.
 
 **Settings…** (⌘,) has three numbers: when a mid-turn session counts as
 stalled (default 5 min), when an unanswered "your turn" fades to idle (2 h),

@@ -155,6 +155,28 @@ struct HermesAdapterTests {
         #expect(s["h_turn"]?.isUnattended == false)
     }
 
+    @Test func anAutomatedRunsEndIsNotYourTurn() throws {
+        // `h_turn` ends on a finished reply, `h_tool` on a tool call.
+        for source in HermesAdapter.unattendedSources {
+            let (dir, db) = try makeHermesHome(extraSQL: [
+                "UPDATE sessions SET source = '\(source)' WHERE id IN ('h_turn','h_tool');",
+            ])
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let s = try sessions(db)
+            #expect(s["h_turn"]?.isUnattended == true, "\(source)")
+            #expect(s["h_turn"]?.lastEvent == .settled, "\(source)")
+            #expect(s["h_tool"]?.lastEvent == .producing, "\(source)")
+            let asked = HermesAdapter(dbURL: db).storedQuestions(since: Date(timeIntervalSince1970: 0))
+            #expect(!asked.contains { $0.sessionID == "h_turn" }, "\(source)")
+        }
+        // Someone may be reading these.
+        for source in ["cli", "tui", "acp", "telegram", "api_server"] {
+            let (dir, db) = try makeHermesHome(extraSQL: ["UPDATE sessions SET source = '\(source)' WHERE id = 'h_turn';"])
+            defer { try? FileManager.default.removeItem(at: dir) }
+            #expect(try sessions(db)["h_turn"]?.lastEvent == .turnComplete, "\(source)")
+        }
+    }
+
     @Test func fieldsAndUsageMapWithoutReasoningTokens() throws {
         let (dir, db) = try makeHermesHome()
         defer { try? FileManager.default.removeItem(at: dir) }

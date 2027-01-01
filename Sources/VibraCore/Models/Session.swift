@@ -122,12 +122,13 @@ public struct Session: Identifiable, Codable, Sendable, Equatable {
 
     /// Started with nobody at the keyboard: a scheduled task run, a headless
     /// `claude -p` / SDK run (entrypoint "sdk-cli"), or a `codex exec` run
-    /// (originator "codex_exec"), such as a launchd or agent-fleet job, or a
-    /// Hermes subagent (source "subagent"), which answers to its parent agent.
+    /// (originator "codex_exec"), such as a launchd or agent-fleet job, or an
+    /// automated Hermes run (`HermesAdapter.unattendedSources`), such as a
+    /// subagent, which answers to its parent agent, or a kanban card's worker.
     /// Finishing its turn is the job being done, not a question for anyone.
     public var isUnattended: Bool {
         scheduledTask != nil || entrypoint == "sdk-cli" || entrypoint == "codex_exec"
-            || (agent == .hermes && entrypoint == "subagent")
+            || (agent == .hermes && HermesAdapter.unattendedSources.contains(entrypoint ?? ""))
     }
 
     /// Whether this session's current state is worth a notification.

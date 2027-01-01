@@ -53,7 +53,7 @@ Exit 0 with one JSON object on stdout; exit 1 on failure.
   account, as of `observedAt`. `null` when no reading exists or its week has reset.
 - Only sessions active within `activityWindowSeconds` are listed.
 - `unattended` sessions (`claude -p`, scheduled tasks, `codex exec`, Hermes
-  subagents) finishing their turn is not a question for anyone.
+  subagents, kanban cards, cron jobs, one-shot and tool runs) finishing their turn is not a question for anyone.
 
 ## Guarantees
 

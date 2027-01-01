@@ -23,8 +23,9 @@ an open question itself and hands Vibra only 1 or 0. Vibra knows one path,
   has no `tool` row yet is `clarify` (`.permissionPrompt`).
 - 🟡 **stalled** — can show, from `.producing` that went quiet past the stall
   threshold (`StateEngine`).
-- ⚪️ **idle** — can show, from an ended session (`.settled`) or an unrecognised
-  last event.
+- ⚪️ **idle** — can show, from an ended session, a finished automated run (a
+  subagent, kanban card, cron job, one-shot `hermes chat -q` or tool run, from
+  `sessions.source`; `.settled`) or an unrecognised last event.
 
 ## Verified vs. unverified
 
@@ -34,7 +35,7 @@ an open question itself and hands Vibra only 1 or 0. Vibra knows one path,
 | your turn | fixture-tested | `HermesAdapterTests.stateRulesFollowTheLatestActiveMessage` (`stop`/`length` → `.turnComplete`); no live transition watched ([README@d40c4fb:550-556](https://github.com/silex-ai-lab/silex_vibra/blob/d40c4fb/README.md#L550-L556)) |
 | needs approval | fixture-tested | `HermesAdapterTests.aQuestionNeedsYouUntilItIsAnswered` and `aQuestionInABatchWaitsForItsTurn` (open `clarify` → `.permissionPrompt`); written from Hermes Agent's source (`0f9b280`), no live transition watched |
 | stalled | fixture-tested | `LivePipelineTests.classificationUsesThePassedStallThreshold` (`SettingsAndPipelineTests.swift`) (`.producing` quiet → stalled); no live transition watched ([README@d40c4fb:550-556](https://github.com/silex-ai-lab/silex_vibra/blob/d40c4fb/README.md#L550-L556)) |
-| idle | fixture-tested | `HermesAdapterTests.stateRulesFollowTheLatestActiveMessage` (`h_ended` → `.settled`); ended sessions observed idle on a real `state.db` ([README@d40c4fb:550-552](https://github.com/silex-ai-lab/silex_vibra/blob/d40c4fb/README.md#L550-L552)) |
+| idle | fixture-tested | `HermesAdapterTests.stateRulesFollowTheLatestActiveMessage` (`h_ended` → `.settled`), `HermesAdapterTests.anAutomatedRunsEndIsNotYourTurn`; ended sessions observed idle on a real `state.db` ([README@d40c4fb:550-552](https://github.com/silex-ai-lab/silex_vibra/blob/d40c4fb/README.md#L550-L552)) |
 
 ## Limits
 
