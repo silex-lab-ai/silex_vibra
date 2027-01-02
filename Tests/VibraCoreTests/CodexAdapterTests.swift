@@ -132,6 +132,30 @@ struct CodexAdapterTests {
         #expect(try lastEvent(ofRollout: stopped + turn(trigger: "user", prompt: "go on")) == .turnComplete)
     }
 
+    @Test func aQuestionNeedsYouUntilItIsAnswered() throws {
+        func item(_ payload: String) -> String {
+            #"{"timestamp":"2026-11-12T17:00:30.000Z","type":"response_item","payload":{\#(payload)}}"#
+        }
+        func call(_ name: String, _ id: String) -> String {
+            item(#""type":"function_call","name":"\#(name)","namespace":"message_user","arguments":"{}","call_id":"\#(id)""#)
+        }
+        func output(_ id: String) -> String {
+            item(#""type":"function_call_output","call_id":"\#(id)","output":"{}""#)
+        }
+        let stopped = abortedTurn(#""reason":"interrupted""#)
+        let started = Array(stopped.prefix(2))
+        let count = #"{"timestamp":"2026-11-12T17:00:31.000Z","type":"event_msg","payload":{"type":"token_count"}}"#
+        let asking = started + [call("request_user_input", "q1"), count]
+
+        #expect(try lastEvent(ofRollout: asking) == .permissionPrompt)
+        #expect(try lastEvent(ofRollout: asking + [output("other")]) == .permissionPrompt)
+        #expect(try lastEvent(ofRollout: asking + [output("q1")]) == .producing)
+        #expect(try lastEvent(ofRollout: asking + stopped.suffix(1)) == .settled)
+        #expect(try lastEvent(ofRollout: asking + started) == .producing)
+        #expect(try lastEvent(ofRollout: started + [call("request_user_input_async", "q1"), count]) == .producing)
+        #expect(try lastEvent(ofRollout: started + [call("shell", "c1"), count]) == .producing)
+    }
+
     @Test func aSettingsChangeBetweenTurnsIsNotWork() throws {
         let change = #"{"timestamp":"2026-11-12T17:01:00.000Z","type":"event_msg","payload":{"type":"thread_settings_applied"}}"#
         #expect(try lastEvent(ofRollout: turn(trigger: "user", prompt: "fix the build") + [change]) == .turnComplete)

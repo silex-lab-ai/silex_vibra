@@ -197,7 +197,7 @@ Homebrew 앱은 `$(brew --prefix vibra)/Vibra.app`에 있으며 직접 설치한
 | 에이전트 가이드 | 지원 범위 | 🔵 | 🟠 | 🔴 | 🟡 | ⚪️ |
 |---|---|---|---|---|---|---|
 | <img src="docs/assets/agents/claudecode.svg" width="16" height="16" alt="Claude Code"> [Claude Code](docs/agents/claude-code.md) | CLI, Claude 데스크톱 앱, VS Code / Cursor 확장 | ✓ | ✓ | ✓ | ✓ | ✓ |
-| <img src="docs/assets/agents/codex.svg" width="16" height="16" alt="Codex"> [Codex](docs/agents/codex.md) | CLI, `codex exec`, 데스크톱 앱, IDE 확장 | live | live | — | ✓ | ✓ |
+| <img src="docs/assets/agents/codex.svg" width="16" height="16" alt="Codex"> [Codex](docs/agents/codex.md) | CLI, `codex exec`, 데스크톱 앱, IDE 확장 | live | live | ✓ | ✓ | ✓ |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/cursor-for-dark.svg"><img src="docs/assets/agents/cursor-for-light.svg" width="16" height="16" alt="Cursor"></picture> [Cursor](docs/agents/cursor.md) | Agents 창과 편집기 채팅 | live | ✓ | ✓ | — | live |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/githubcopilot-for-dark.svg"><img src="docs/assets/agents/githubcopilot-for-light.svg" width="16" height="16" alt="GitHub Copilot"></picture> [VS Code](docs/agents/vscode.md) | GitHub Copilot Chat(Ask, Edit, Agent 모드), Insiders 포함 | live | live | live | ✓ | live |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/agents/opencode-for-dark.svg"><img src="docs/assets/agents/opencode-for-light.svg" width="16" height="16" alt="OpenCode"></picture> [OpenCode](docs/agents/opencode.md) | DeepSeek 포함 | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -205,7 +205,7 @@ Homebrew 앱은 `$(brew --prefix vibra)/Vibra.app`에 있으며 직접 설치한
 
 **live**: 기록된 실제 세션에서 관찰됨. **✓**: 코드로는 표시할 수 있지만 아직 라이브
 기록이 없음(픽스처 테스트가 다루는지는 가이드에 나와 있음). **—**: 표시되지 않음
-(예: Codex와 Hermes에는 승인 상태가 없음).
+(예: Cursor는 "정체됨"을 표시하지 않음).
 
 행을 클릭하면 Claude Code와 Codex는 터미널 탭(iTerm2, Terminal, herdr, Orca)이나 호스트 앱으로,
 VS Code는 해당 창으로 이동하고, Cursor는 앞으로 가져옵니다. OpenCode와 Hermes 세션은
