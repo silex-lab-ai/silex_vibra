@@ -1,26 +1,24 @@
-# Launch kit for v0.5.0
+# Launch kit for v0.7.0
 
-For the owner. Use it only after plan task 14 passes
-(`docs/PLAN-2026-11-12-release-and-test-integrity.md`). Nothing here is posted
-by an agent. Every claim below is backed by a test, a CI run or the README.
+For the owner. Nothing here is posted by an agent. Every claim below is backed
+by a test, a CI run or the README.
 
 ## Before you post, all of these must be true
 
-- [ ] The `v0.5.0` release workflow log shows notarization `Accepted`.
-- [ ] `xcrun stapler validate` passed on the DMG.
-- [ ] Both `spctl` checks report accepted, source Notarized Developer ID.
-- [ ] `lipo -archs` lists `x86_64` and `arm64`.
-- [ ] The `TeamIdentifier` check passed (the log masks the value as `***`).
-- [ ] The draft release carries `Vibra-0.5.0.dmg`, its `.sha256` and
-      `docs/releases/v0.5.0.md` as the body. The `.sha256` matches a fresh
-      download.
+Ticked items were checked by 2026-12-30 for v0.7.0 (release run 52017587525).
+
+- [x] The `v0.7.0` release workflow log shows notarization `Accepted`.
+- [x] `xcrun stapler validate` passed on the DMG.
+- [x] Both `spctl` checks report accepted, source Notarized Developer ID.
+- [x] `lipo -archs` lists `x86_64` and `arm64`.
+- [x] The `TeamIdentifier` check passed.
+- [x] The release is published as Latest and carries `Vibra-0.7.0.dmg`, its
+      `.sha256` and `docs/releases/v0.7.0.md` as the body. The `.sha256` matches
+      a fresh download.
 - [ ] A downloaded copy, still quarantined, opens without the
       unidentified-developer block.
 - [ ] Vibra's Setup window reports notification authorization granted.
-- [ ] The release body no longer opens with the "Draft" note from
-      `docs/releases/v0.5.0.md`; rewrite it before publishing.
-- [ ] You published the draft release yourself.
-- [ ] The README and tap changes below are merged.
+- [x] The README offers the DMG first, and the tap builds 0.7.0.
 
 ## Show HN draft
 
@@ -42,10 +40,10 @@ Body:
 > names its related category in the OWASP Top 10 for Agentic Applications
 > 2026, and you can turn one into a local report draft.
 >
-> v0.5.0 is the first Developer ID signed and notarized DMG. It is open source
-> under Apache-2.0.
+> The download is a DMG signed with a Developer ID and notarized by Apple. It is
+> open source under Apache-2.0.
 >
-> https://github.com/silex-ai-lab/silex_vibra
+> https://github.com/silex-lab-ai/silex_vibra
 
 No test-edit line. On the owner's 30 days of sessions the test-edit sentence
 fired 0 times (plan task 4), so it is not a launch claim.
@@ -54,7 +52,7 @@ fired 0 times (plan task 4), so it is not a launch claim.
 
 The list takes submissions from a human only. Submit it yourself.
 
-> [Vibra](https://github.com/silex-ai-lab/silex_vibra) - a local, read-only
+> [Vibra](https://github.com/silex-lab-ai/silex_vibra) - a local, read-only
 > macOS menu-bar app that shows which Claude Code session needs you and audits
 > agent activity (credential reads, outside writes, force pushes) with no hooks
 > and no network.
@@ -70,13 +68,3 @@ The list takes submissions from a human only. Submit it yourself.
 
 Record on a real Mac with live sessions. Show no real paths, prompts or
 repository names.
-
-## README and tap changes once the DMG is published
-
-- README Quick start. Add the DMG download from the GitHub release as the
-  first install option. Keep Homebrew and building from source.
-- README Privacy and "Before you install". Remove the manual notification step
-  that the ad-hoc signature required, only if the task 14 check confirms
-  notifications are granted.
-- The tap. A signed cask is separate work (ROADMAP P3.3) and is not part of
-  this run. The source formula moves to 0.5.0 as before.
