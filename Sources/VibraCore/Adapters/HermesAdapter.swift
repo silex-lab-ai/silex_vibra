@@ -50,6 +50,12 @@ public struct HermesAdapter: AgentAdapter {
 
     static let allowedTables = ["sessions", "messages"]
 
+    /// `sessions.source` values of runs nobody reads as they go: a subagent, a
+    /// kanban card's worker, a tool integration, a one-shot `hermes chat -q`,
+    /// and a cron job. Chat gateways and `api_server` can have a person behind
+    /// them, so they are not here. `historySQL` leaves out the same ones.
+    static let unattendedSources = ["subagent", "kanban", "tool", "oneshot", "cron"]
+
     static let sessionColumns = [
         "id", "source", "model", "started_at", "ended_at", "cwd", "git_branch", "title",
         "input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens",
@@ -100,7 +106,8 @@ public struct HermesAdapter: AgentAdapter {
     static let historySQL =
         "SELECT m.session_id, m.timestamp, m.content, s.cwd FROM messages m " +
         "JOIN sessions s ON s.id = m.session_id WHERE m.role = 'user' AND m.active = 1 " +
-        "AND m.timestamp >= ? AND s.archived = 0 AND s.source <> 'subagent' " +
+        "AND m.timestamp >= ? AND s.archived = 0 " +
+        "AND s.source NOT IN ('subagent','kanban','tool','oneshot','cron') " +
         "ORDER BY m.timestamp"
 
     static let schemaSQL = ["PRAGMA table_info(sessions)", "PRAGMA table_info(messages)"]
@@ -164,6 +171,11 @@ public struct HermesAdapter: AgentAdapter {
                 let finish = text(row, 1)
                 sessions[index].lastActivity = Date(timeIntervalSince1970: sqlite3_column_double(row, 2))
                 sessions[index].lastEvent = Self.lastEvent(role: role, finishReason: finish)
+                // The end of an automated run is the job done. Hermes can
+                // leave the session itself open for minutes after it.
+                if sessions[index].lastEvent == .turnComplete, sessions[index].isUnattended {
+                    sessions[index].lastEvent = .settled
+                }
             }
             guard canSeeQuestions, sessions[index].lastEvent == .producing, role != "user" else { continue }
             try query(db, Self.openQuestionSQL, bind: sessions[index].id) { row in
