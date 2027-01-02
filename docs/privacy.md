@@ -38,7 +38,8 @@ Vibra reads local files and sends nothing anywhere. Specifically:
   hard-coded `SELECT` on one table. A canary test covers the log.
 - Hermes keeps secrets in `~/.hermes/.env` and `auth.json`. The Hermes adapter
   knows one path, `state.db`, opens it read-only, and reads an allowlist of
-  columns. The status path never selects message text; the one statement that
+  columns. The status path never selects message text; to see an open question,
+  it asks SQLite and gets only yes or no back. The one statement that
   does runs only for the History window, and a test proves the status path
   never prepares it. A canary in a message row, the system prompt, `.env` and
   `auth.json` appears in no session, no `--query` output and no error.

@@ -25,6 +25,9 @@
 - **A finished OpenCode side thread does not ask for your turn.** OpenCode is
   adding an experimental flag that keeps each `/btw` question as a session of
   its own. When one finishes it goes idle, as a subagent does.
+- **A Hermes question shows "needs approval".** While Hermes waited for you to
+  answer, its session read "working", then "stalled". Hermes does not record a
+  command waiting for approval, so that one still reads that way.
 
 ## 0.7.0
 

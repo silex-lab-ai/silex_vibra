@@ -51,8 +51,94 @@ struct HermesAdapterTests {
         #expect(s["h_ended"]?.lastEvent == .settled)
         #expect(s["h_ended"]?.lastActivity == Date(timeIntervalSince1970: 1790000900))
         #expect(s["h_gateway"]?.lastEvent == .turnComplete)
-        // Never a permission prompt: Hermes records none we can see.
+        // No message in the fixture asks a question.
         #expect(!s.values.contains { $0.lastEvent == .permissionPrompt })
+    }
+
+    /// One stored `tool_calls` value, shaped like Hermes writes it, with ids
+    /// `c0`, `c1`, … in order.
+    private func toolCalls(_ names: String...) -> String {
+        let calls = names.enumerated().map { index, name in
+            #"{"id": "c\#(index)", "call_id": "c\#(index)", "type": "function", "function": "# +
+                #"{"name": "\#(name)", "arguments": "{\"questions\": [{\"question\": \"clarify this?\"}]}"}}"#
+        }
+        return "[" + calls.joined(separator: ", ") + "]"
+    }
+
+    /// A row to add after the fixture's.
+    private struct Row {
+        var role: String
+        var toolCalls: String?
+        var answers: String?
+
+        static func calls(_ json: String) -> Row { Row(role: "assistant", toolCalls: json) }
+        static func result(_ id: String) -> Row { Row(role: "tool", answers: id) }
+        static let user = Row(role: "user")
+    }
+
+    /// The last event of `h_tool` once these rows follow the fixture's.
+    private func lastEvent(after rows: [Row]) throws -> LastEventKind? {
+        func quoted(_ value: String?) -> String {
+            guard let value else { return "NULL" }
+            return "'" + value + "'"
+        }
+        var inserts: [String] = []
+        for (index, row) in rows.enumerated() {
+            let finish: String? = row.toolCalls == nil ? nil : "tool_calls"
+            let values = [
+                "'h_tool'", quoted(row.role), quoted(row.toolCalls), quoted(row.answers),
+                String(1790000100 + index), quoted(finish), "1",
+            ]
+            inserts.append(
+                "INSERT INTO messages (session_id, role, tool_calls, tool_call_id, timestamp, finish_reason, active) "
+                    + "VALUES (" + values.joined(separator: ",") + ");"
+            )
+        }
+        let (dir, db) = try makeHermesHome(extraSQL: inserts)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        return try sessions(db)["h_tool"]?.lastEvent
+    }
+
+    @Test func aQuestionNeedsYouUntilItIsAnswered() throws {
+        let ask = Row.calls(toolCalls("clarify"))
+        let run = Row.calls(toolCalls("terminal"))
+        #expect(try lastEvent(after: [ask]) == .permissionPrompt)
+        #expect(try lastEvent(after: [ask, .result("c0")]) == .producing)
+        // Hermes quit while it waited, then the user wrote again.
+        #expect(try lastEvent(after: [ask, .user]) == .producing)
+        // An id that an earlier message used does not answer this one.
+        #expect(try lastEvent(after: [run, .result("c0"), ask]) == .permissionPrompt)
+        // Only the tool's name counts, not a word in its arguments.
+        #expect(try lastEvent(after: [run]) == .producing)
+    }
+
+    @Test func aQuestionInABatchWaitsForItsTurn() throws {
+        let readThenAsk = Row.calls(toolCalls("read_file", "clarify"))
+        #expect(try lastEvent(after: [readThenAsk]) == .producing)
+        #expect(try lastEvent(after: [readThenAsk, .result("c0")]) == .permissionPrompt)
+        #expect(try lastEvent(after: [readThenAsk, .result("c0"), .result("c1")]) == .producing)
+
+        let askThenRun = Row.calls(toolCalls("clarify", "terminal"))
+        #expect(try lastEvent(after: [askThenRun]) == .permissionPrompt)
+        #expect(try lastEvent(after: [askThenRun, .result("c0")]) == .producing)
+        // Hermes writes the error for an unknown tool before it asks.
+        #expect(try lastEvent(after: [askThenRun, .result("c1")]) == .permissionPrompt)
+    }
+
+    @Test func unreadableToolCallsAreNotAQuestion() throws {
+        for value in ["{clarify", #"["clarify", 1, null]"#, #"{"a": "clarify"}"#, #"[{"id": "c0"}]"#, ""] {
+            #expect(try lastEvent(after: [.calls(value)]) == .producing, "\(value)")
+        }
+    }
+
+    @Test func aStoreWithoutToolCallColumnsKeepsItsSessions() throws {
+        let (dir, db) = try makeHermesHome(extraSQL: ["ALTER TABLE messages DROP COLUMN tool_calls;"])
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let seen = PreparedSQL()
+        let list = try HermesAdapter(dbURL: db, onPrepare: { seen.record($0) }).discoverSessions()
+        #expect(list.count == 11)
+        #expect(list.first { $0.id == "h_tool" }?.lastEvent == .producing)
+        #expect(!seen.all.contains(HermesAdapter.openQuestionSQL))
     }
 
     @Test func archivedDroppedAndSubagentUnattended() throws {
@@ -108,7 +194,8 @@ struct HermesAdapterTests {
     }
 
     @Test func everyStatementStaysOnAllowedTables() {
-        let known = ["sessions", "messages"]
+        // `json_each` is SQLite's JSON function, not a table.
+        let known = ["sessions", "messages", "json_each"]
         for sql in HermesAdapter.statusSQL + HermesAdapter.historyOnlySQL {
             let lower = sql.lowercased()
             #expect(!lower.contains("select *"))
@@ -157,6 +244,25 @@ struct HermesAdapterTests {
         #expect(!text.contains("TEMP B-TREE"), "\(text)")
     }
 
+    @Test func openQuestionLookupNeverScansMessages() throws {
+        let (dir, db) = try makeHermesHome()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var handle: OpaquePointer?
+        #expect(sqlite3_open(db.path, &handle) == SQLITE_OK)
+        defer { sqlite3_close(handle) }
+        var statement: OpaquePointer?
+        #expect(sqlite3_prepare_v2(handle, "EXPLAIN QUERY PLAN " + HermesAdapter.openQuestionSQL, -1, &statement, nil) == SQLITE_OK)
+        defer { sqlite3_finalize(statement) }
+        var plan: [String] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            if let c = sqlite3_column_text(statement, 3) { plan.append(String(cString: c)) }
+        }
+        let text = plan.joined(separator: "\n")
+        #expect(text.contains("SEARCH m USING"), "\(text)")
+        #expect(text.contains("SEARCH t USING"), "\(text)")
+        #expect(!text.contains("SCAN m") && !text.contains("SCAN t"), "\(text)")
+    }
+
     // MARK: - Canary
 
     @Test func hermesCanaryNeverLeaks() throws {
@@ -164,6 +270,7 @@ struct HermesAdapterTests {
         let (dir, db) = try makeHermesHome(extraSQL: [
             "INSERT INTO messages (session_id, role, content, timestamp, active) VALUES ('h_turn','user','\(canary)',1790000015,1);",
             "UPDATE sessions SET system_prompt = '\(canary)' WHERE id = 'h_tool';",
+            #"UPDATE messages SET tool_calls = '[{"id":"\#(canary)","function":{"name":"clarify","arguments":"\#(canary)"}}]' WHERE session_id = 'h_tool' AND role = 'assistant';"#,
         ])
         defer { try? FileManager.default.removeItem(at: dir) }
         try "API_KEY=\(canary)\n".write(to: dir.appendingPathComponent(".env"), atomically: true, encoding: .utf8)
