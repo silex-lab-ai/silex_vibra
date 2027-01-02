@@ -127,12 +127,18 @@ public struct OpenCodeAdapter: AgentAdapter {
         "AND CASE WHEN json_valid(part.data) THEN json_extract(part.data, '$.name') = 'question' " +
         "AND json_extract(part.data, '$.state.status') = 'running' ELSE 0 END) ELSE 0 END"
 
-    /// `metadata` and `session_part` are optional: a database without one
-    /// reads as having no side threads, or no open questions.
-    static func v2SelectSQL(hasMetadata: Bool, hasParts: Bool) -> String {
+    /// OpenCode 2 copies `time_idle` here once you have seen that run's end:
+    /// its terminal had focus with the session open.
+    private static let isReadSQL = "COALESCE(time_viewed >= time_idle, 0)"
+
+    /// `metadata`, `session_part` and `time_viewed` are optional: a database
+    /// without one reads as having no side threads, no open questions, or no
+    /// replies you have seen.
+    static func v2SelectSQL(hasMetadata: Bool, hasParts: Bool, hasViewed: Bool) -> String {
         sharedSelect +
             "time_busy, time_idle, idle_outcome, parent_id, time_archived, " +
-            "\(hasMetadata ? isSideThreadSQL : "0"), \(hasParts ? hasOpenQuestionSQL : "0") " +
+            "\(hasMetadata ? isSideThreadSQL : "0"), \(hasParts ? hasOpenQuestionSQL : "0"), " +
+            "\(hasViewed ? isReadSQL : "0") " +
             "FROM session_v2 ORDER BY time_updated DESC"
     }
 
@@ -142,14 +148,15 @@ public struct OpenCodeAdapter: AgentAdapter {
 
     /// Every SQL string this adapter can emit, surfaced for the security test.
     static var allSQL: [String] {
-        [
-            v1SelectSQL,
-            v2SelectSQL(hasMetadata: false, hasParts: false),
-            v2SelectSQL(hasMetadata: true, hasParts: false),
-            v2SelectSQL(hasMetadata: false, hasParts: true),
-            v2SelectSQL(hasMetadata: true, hasParts: true),
-            v1SchemaSQL, v2SchemaSQL, partSchemaSQL,
-        ]
+        var all = [v1SelectSQL, v1SchemaSQL, v2SchemaSQL, partSchemaSQL]
+        for hasMetadata in [false, true] {
+            for hasParts in [false, true] {
+                for hasViewed in [false, true] {
+                    all.append(v2SelectSQL(hasMetadata: hasMetadata, hasParts: hasParts, hasViewed: hasViewed))
+                }
+            }
+        }
+        return all
     }
 
     // MARK: - Discovery
@@ -180,7 +187,8 @@ public struct OpenCodeAdapter: AgentAdapter {
             let parts = try columns(db, Self.partSchemaSQL)
             select = Self.v2SelectSQL(
                 hasMetadata: seen.contains("metadata"),
-                hasParts: parts.isSuperset(of: Self.partColumns)
+                hasParts: parts.isSuperset(of: Self.partColumns),
+                hasViewed: seen.contains("time_viewed")
             )
         } else {
             select = Self.v1SelectSQL
@@ -223,7 +231,8 @@ public struct OpenCodeAdapter: AgentAdapter {
                     outcome: columnText(statement, 12),
                     isSideWork: columnText(statement, 13) != nil || columnInt(statement, 15) == 1,
                     isArchived: columnInt(statement, 14) > 0,
-                    isAsking: columnInt(statement, 16) == 1
+                    isAsking: columnInt(statement, 16) == 1,
+                    isRead: columnInt(statement, 17) == 1
                 )
             } else {
                 // OpenCode 1's only sitting-on-approval signal is a non-empty
@@ -251,14 +260,15 @@ public struct OpenCodeAdapter: AgentAdapter {
     /// OpenCode 2 stores a question it asks you, but not a permission prompt,
     /// so a session waiting for permission reads as a running one. The end of a
     /// subagent or a `/btw` side thread is not a question for anyone, and
-    /// neither is a run you stopped.
+    /// neither is a run you stopped. Once you have seen a reply in OpenCode, the
+    /// session is idle rather than "your turn", as in Cursor.
     private static func lastEvent(
-        isRunning: Bool, outcome: String?, isSideWork: Bool, isArchived: Bool, isAsking: Bool
+        isRunning: Bool, outcome: String?, isSideWork: Bool, isArchived: Bool, isAsking: Bool, isRead: Bool
     ) -> LastEventKind {
         if isArchived { return .settled }
         if isRunning { return isAsking ? .permissionPrompt : .producing }
         switch outcome {
-        case "succeeded", "failed": return isSideWork ? .settled : .turnComplete
+        case "succeeded", "failed": return isSideWork || isRead ? .settled : .turnComplete
         case "interrupted": return .settled
         default: return .unknown
         }

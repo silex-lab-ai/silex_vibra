@@ -207,6 +207,26 @@ struct OpenCodeAdapterTests {
         #expect(!"\(sessions)".contains("CANARY"))
     }
 
+    @Test func aReplyYouHaveReadIsNotYourTurn() throws {
+        let sessions = try discover([
+            v2Schema,
+            "ALTER TABLE session_v2 ADD COLUMN time_viewed INTEGER;",
+            v2Row("unread", busy: 5000, idle: 6000, outcome: "succeeded"),
+            v2Row("read", busy: 5000, idle: 6000, outcome: "succeeded"),
+            v2Row("read_failure", busy: 5000, idle: 6000, outcome: "failed"),
+            v2Row("read_the_one_before", busy: 5000, idle: 6000, outcome: "succeeded"),
+            v2Row("running_again", busy: 7000, idle: 6000, outcome: "succeeded"),
+            v2Row("never_run", busy: nil, idle: nil),
+            "UPDATE session_v2 SET time_viewed = 6000 WHERE id IN ('read', 'read_failure', 'running_again');",
+            "UPDATE session_v2 SET time_viewed = 3000 WHERE id = 'read_the_one_before';",
+        ])
+        #expect(sessions.mapValues(\.lastEvent) == [
+            "unread": .turnComplete, "read": .settled, "read_failure": .settled,
+            "read_the_one_before": .turnComplete, "running_again": .producing,
+            "never_run": .unknown,
+        ])
+    }
+
     /// The columns are OpenCode 2.7.0's, less the ones Vibra never reads.
     private let partSchema = """
         CREATE TABLE session_part (session_id TEXT NOT NULL, type TEXT NOT NULL, \

@@ -22,7 +22,8 @@ still open. That table holds message text; the query returns only 1 or 0.
   activity (`.unknown`; `StateEngine` treats recent `.unknown` as working).
 - 🟠 **your turn** — OpenCode 2 only, from an `idle_outcome` of `succeeded` or
   `failed` (`.turnComplete`). The end of a subagent (`parent_id` is set) or of a
-  `/btw` side thread (marked in `metadata`) is idle (`.settled`) instead.
+  `/btw` side thread (marked in `metadata`) is idle (`.settled`) instead, and so
+  is a reply you have read (`time_viewed` has reached `time_idle`).
   OpenCode 1 records no end of turn.
 - 🔴 **needs approval** — OpenCode 2: while its `question` tool waits for your
   answer (`.permissionPrompt`). It does not store a permission prompt, so a
@@ -30,8 +31,8 @@ still open. That table holds message text; the query returns only 1 or 0.
   from a non-empty `permission` column.
 - 🟡 **stalled** — OpenCode 2 only, from `.producing` that went quiet past the
   stall threshold (`StateEngine`).
-- ⚪️ **idle** — can show, from a run you stopped (`interrupted`), an archived
-  session, or no recent activity (`.unknown`; `StateEngine`).
+- ⚪️ **idle** — can show, from a run you stopped (`interrupted`), a reply you have
+  read, an archived session, or no recent activity (`.unknown`; `StateEngine`).
 
 ## Verified vs. unverified
 
@@ -45,7 +46,7 @@ The side thread marker is new in that version, behind the experimental
 | your turn | fixture-tested | `OpenCodeAdapterTests.openCode2RunsMapToEvents` |
 | needs approval | fixture-tested | OpenCode 2: `OpenCodeAdapterTests.anOpenQuestionNeedsYou`; OpenCode 1: `OpenCodeAdapterTests.permissionColumnMapsToLastEvent` (`permission` non-empty → `.permissionPrompt`); unverified live ([README@d40c4fb:547-549](https://github.com/silex-ai-lab/silex_vibra/blob/d40c4fb/README.md#L547-L549)) |
 | stalled | fixture-tested | `LivePipelineTests.classificationUsesThePassedStallThreshold` (`SettingsAndPipelineTests.swift`) (`.producing` quiet → stalled) |
-| idle | fixture-tested | `OpenCodeAdapterTests.openCode2RunsMapToEvents` (`interrupted`, archived), `OpenCodeAdapterTests.aSideThreadsEndIsNotYourTurn`; `StateEngine` maps quiet `.unknown` → idle |
+| idle | fixture-tested | `OpenCodeAdapterTests.openCode2RunsMapToEvents` (`interrupted`, archived), `OpenCodeAdapterTests.aSideThreadsEndIsNotYourTurn`, `OpenCodeAdapterTests.aReplyYouHaveReadIsNotYourTurn`; `StateEngine` maps quiet `.unknown` → idle |
 
 ## Limits
 
@@ -55,6 +56,8 @@ The side thread marker is new in that version, behind the experimental
   then stalled.
 - **Quitting OpenCode with a question open can leave it at needs approval** until
   OpenCode starts again, because the database does not record the quit.
+- **A reply counts as read only when OpenCode says so.** It needs a terminal that
+  reports focus; in another one a read reply stays "your turn" until it fades.
 - **OpenCode 1 blocked-state detection is unverified.** The adapter does read the
   `permission` column and maps a non-empty value to `needs approval`, but that
   transition has not yet been observed live against a real approval prompt.

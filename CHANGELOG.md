@@ -22,6 +22,9 @@
   reads the new one, which records when a run starts and how it ends. A session
   whose agent asks you a question reads "needs approval". OpenCode 2 does not
   record a permission prompt, so that one still reads "working", then "stalled".
+- **A reply you have read in OpenCode 2 is no longer "your turn".** Vibra kept
+  listing it for two hours. OpenCode counts a reply as read when its terminal
+  has focus and shows that session.
 - **A finished OpenCode side thread does not ask for your turn.** OpenCode is
   adding an experimental flag that keeps each `/btw` question as a session of
   its own. When one finishes it goes idle, as a subagent does.
